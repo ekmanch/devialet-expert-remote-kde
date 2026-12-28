@@ -120,7 +120,7 @@ A Dark / Light / Follow system setting (kcfg `theme`, default `system`). Design 
 
 ## 8. Panel icon
 
-Spec: `design/tray-icon/Tray Icon Design Mockup.html`.
+Spec: the "Panel icon" page in `devialet-desktop.figcraft` (`devialet-expert-remote-design` repo).
 
 **The panel icon is drawn in QML, in one colour.** `PanelGlyph.qml` paints with `Shape` on a 24-unit grid, every stroke and fill in the `color` it is handed: `Kirigami.Theme.textColor` on the panel, so it follows any Plasma theme the way a symbolic icon does. No colour is hardcoded and no palette is involved; the widget's Theme setting does not reach the panel. The glyph is sized like its neighbours' icons (`Kirigami.Units.iconSizes.roundedIconSize` of the applet's cell), and the number and gap scale with it (the mockup's 20 px glyph, 14 px number, 6 px gap). `Plasmoid.icon` is left at its default, the `metadata.json` icon.
 

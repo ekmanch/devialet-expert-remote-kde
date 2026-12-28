@@ -44,6 +44,22 @@ all three.
   Android app. Most of its "platform-specific behavior" section doesn't
   transfer; the KDE equivalents are decided in `docs/DESIGN.md`.
 - `TODO.md` — phase status and roadmap.
+- `devialet-expert-remote-design/devialet-desktop.figcraft`, in the private
+  sibling repo `devialet-expert-remote-design` (locally at
+  `/mnt/media/github/own/devialet-expert-remote-design/`) — the design
+  source for the flyout, volume OSD, settings window and panel icon. Read
+  it with FigCraft: "Screens (dark)", "Screens (light)" and "Panel icon"
+  hold one frame per mockup, named "Screen › state" (Flyout › Source list,
+  Settings › About); colours and type are on "Foundations". Read it only;
+  I edit the design myself.
+  - The mockups show one example of each screen and pattern, not every
+    state. Something the widget has and the mockup doesn't is not a
+    mistake: never remove or change it for that reason.
+  - If the widget and the mockup disagree on something the task doesn't
+    mention, leave the widget as it is and tell me.
+  - "Mockup vNN :lines" in code comments, `docs/` and `TODO.md` records
+    where a value came from, in retired files. It is not a pointer to the
+    current design.
 
 ## Scope
 
@@ -285,8 +301,6 @@ devialet-expert-remote-kde/
 │                                   #   KPackage payload (the plasmoid bundles
 │                                   #   its own copies); hicolor/ holds the
 │                                   #   Add Widgets picker icon
-├── design/                         # HTML mockups: configDialog/, flyout/,
-│                                   #   OSD/, tray-icon/
 ├── scripts/                        # install-binaries.sh, install-daemon-unit.sh,
 │                                   #   install-plasmoid.sh, test-qml.sh
 ├── systemd/devialet-remote-daemon.service

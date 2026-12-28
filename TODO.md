@@ -154,7 +154,7 @@ An install script for the binaries, the systemd unit and the plasmoid, then the 
 
 ## Phase 17: Light theme
 
-A Dark / Light / Follow system setting across the flyout, OSD, tooltip and settings page. Spec: the mockups under `design/{configDialog,flyout,OSD,tooltip}/`; design and decisions in `docs/context-on-light-theme-arc-phase-17.md`.
+A Dark / Light / Follow system setting across the flyout, OSD, tooltip and settings page. Spec: the Flyout, Volume OSD and Settings frames in `devialet-desktop.figcraft` (`devialet-expert-remote-design` repo); design and decisions in `docs/context-on-light-theme-arc-phase-17.md`.
 
 - [x] 17.0.0 Record the arc
 - [x] 17.0.1 Two-context `Kirigami.Theme` measurement
@@ -201,7 +201,7 @@ The post-boot volume hold and startup-volume send for boots the widget did not s
 
 ## Phase 19: Panel icon redesign
 
-The copper dot replaced by a monochrome glyph in the panel's text colour, in two styles (Dial, Level) and five states, with an optional volume number beside it and a Panel Icon section on the settings page. Spec: `design/tray-icon/Tray Icon Design Mockup.html` and `design/configDialog/ConfigDialog Design Mockup.html`; rules in `docs/DESIGN.md` §8.
+The copper dot replaced by a monochrome glyph in the panel's text colour, in two styles (Dial, Level) and five states, with an optional volume number beside it and a Panel Icon section on the settings page. Spec: the "Panel icon" page and the Settings frames in `devialet-desktop.figcraft` (`devialet-expert-remote-design` repo); rules in `docs/DESIGN.md` §8.
 
 - [x] 19.0.0 `PanelGlyph.qml`: the Dial and Level glyphs in all five states
 - [x] 19.1.0 `PanelVolumeNumber.qml` and `PanelIcon.qml`: the volume number with a fixed reserved width, hidden on vertical panels
