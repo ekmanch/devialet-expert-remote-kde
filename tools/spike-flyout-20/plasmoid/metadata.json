@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "ekmanch"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Throwaway test applet for TODO.md 20.0.0. Remove after use.",
+        "Icon": "tools-report-bug",
+        "Id": "com.ekmanch.spike20flyout",
+        "License": "MIT",
+        "Name": "Phase 20 spike",
+        "Version": "0.1"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

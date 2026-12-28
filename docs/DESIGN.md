@@ -133,3 +133,20 @@ Spec: the "Panel icon" page in `devialet-desktop.figcraft` (`devialet-expert-rem
 **The number has a fixed reserved width whenever it is shown** (normal, muted): the wider of the floor and the ceiling as whole dB, plus the unit, so the panel's other items never move when the volume changes. They shift once when the number appears or goes, which is rare. Whole dB (`Math.round`) with a small "dB", left-aligned, faded to 40 % when muted. On a vertical panel it is always hidden, whatever the setting.
 
 **Settings:** `panelIconStyle` (`dial` / `level`, default `dial`) and `panelIconShowVolume` (default on), read directly by `CompactRepresentation.qml`, their only consumer. The settings page's segment glyphs and Preview instantiate the same `PanelGlyph` and `PanelVolumeNumber` the panel uses, so the two cannot drift; the Preview shows a fixed −22 dB, since the page makes no D-Bus calls.
+
+## 9. Phase 20 spike: what the real desktop does
+
+Measured on 2026-12-28 with the throwaway applet in `tools/spike-flyout-20/` (Plasma 6.8.4, Qt 6.12.1, Better Blur DX 2.6.0 with `org.kde.plasmashell` force-blurred, 200 % scale).
+
+**A shadow drawn inside the flyout window shows as a blurred box, in all four themes.** Better Blur DX blurs the whole rectangle of a force-blurred window that requests no blur of its own, transparent margins included, and matches by window class, so Light and Dark get the box too. The widget cannot detect it. Shadows inside the card (slider thumb, menus) are unaffected. **Decided for now:** no shadow around the flyout in any theme, to be revisited in 20.9.0. Without the margins, all four themes look clean at radius 16.
+
+**The flyout can change size while open.** 342 × 316 and 320 × 243 were switched 20 times on the top panel and 25 times on the bottom one. In the 60 fps recordings, 6 and 7 of those switches had one in-between frame: the new content stretched or cut to the old size, or the new width still at the old position (11 px sideways). The rest changed in one step. The height causes such a frame as well, so equal widths would not remove it. **Decided for now:** settings stay 342 wide, to be revisited in 20.10.0. Raise the `Layout.maximum*` hints before the minimums when growing and lower the minimums first when shrinking: KWin ends the client with a protocol error if a commit ever has minimum > maximum. Left and right panels are checked in 20.8.0.
+
+**The file picker needs no special handling.** A `FileDialog` whose `parentWindow` is the flyout leaves it open behind the picker, on the settings view, after choosing and after cancelling, and clicking elsewhere closes the flyout as usual afterwards. Holding it open and reopening it also work but add nothing. Keep the picker in a `Loader` outside the flyout and call `requestActivate()` on the flyout when it is done.
+
+**"Configure…" can open the settings view.** `Plasmoid.setInternalAction("configure", action)` replaces Plasma's action, also with `main.xml` still in the package and no `config.qml`. The flyout can be opened straight from `onTriggered`, without a delay, and stays open.
+
+**`QtCore.Settings` with `location` works from plasmashell,** with real booleans and numbers back after a Plasma restart. Rules that follow:
+- Declare every key as a typed property. A `var` property and `value()` return text for a value read from the file (`"false"` is truthy).
+- A value of the wrong type falls back to the property's default by itself; range, an empty string and unknown names are ours to check. A file that cannot be parsed loads as all defaults and is then overwritten.
+- Writes happen about half a second after a change, and a missing key makes it write every key. Detect a first run in `Component.onCompleted` with `value(key) === undefined`, before that write.

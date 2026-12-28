@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- No config.qml beside it, on purpose: this is the state the real widget
+     is in after 20.5.0, when main.xml stays one more release as the
+     migration source but the settings page is gone. -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name="" />
+  <group name="General">
+    <entry name="unused" type="Bool">
+      <default>true</default>
+    </entry>
+  </group>
+</kcfg>
