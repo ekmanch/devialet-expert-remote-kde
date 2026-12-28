@@ -93,10 +93,6 @@ Then add **Devialet Remote** to a panel via **Add Widgets**. If the widget was a
 
 Two things are deliberately left in place, and named when the script finishes: the daemon's remembered amplifier selection in `~/.config/devialet-remote-daemon/`, and the widget's settings inside Plasma's own `appletsrc`. If the widget is still on a panel, remove it there (right-click → Remove).
 
-## Try before installing
-
-Design mockups for every UI surface live under [`design/`](design/) as standalone HTML files — the [flyout](design/flyout/), the [settings window](design/configDialog/), the [panel icon](design/tray-icon/) and the [volume OSD](design/OSD/). Open any of them directly in a browser to click through the interactions before installing anything. They are the reference the widget is built to match.
-
 ## Architecture
 
 Three small parts, Rust and QML only, no C++:

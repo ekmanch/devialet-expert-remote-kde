@@ -1,6 +1,5 @@
 // The light palette. Values from the flyout mockup v22
-// (design/flyout/Devialet Flyout Mockup v22.html,
-// `body[data-mode="light"]` :61-84 and `body[data-theme="gold"]` :95-107)
+// (`body[data-mode="light"]` :61-84 and `body[data-theme="gold"]` :95-107)
 // unless noted. Pure white surfaces, near-black text, gold accents; see
 // ColorPalette.qml for each token.
 //
