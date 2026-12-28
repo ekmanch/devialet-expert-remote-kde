@@ -104,7 +104,7 @@ A Dark / Light / Follow system setting (kcfg `theme`, default `system`). Design 
 
 ## 7. Decided against
 
-**Flyout radius stays 16 px** (mockups draw 12; matches Better Blur DX's corner radius and the 7.14.0 precedent). The old Darkly corner seam came from Darkly's Bezier frame corner under our circular one; the `NoBackground` Dialog removed the frame, so it is gone. Don't hand-replicate a theme's corner curve.
+**Flyout radius stays 16 px**, on the main and the settings view (the older mockups draw 12, the Phase 20 design 16; the owner confirmed 16 on 2026-12-28; it matches Better Blur DX's corner radius and the 7.14.0 precedent). The old Darkly corner seam came from Darkly's Bezier frame corner under our circular one; the `NoBackground` Dialog removed the frame, so it is gone. Don't hand-replicate a theme's corner curve.
 
 **No blur setting.** Real blur needs `KWindowEffects::enableBlurBehind`, which is C++ only. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the Transparency setting is the only appearance control we own.
 
