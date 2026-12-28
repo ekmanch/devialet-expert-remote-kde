@@ -22,6 +22,10 @@ SOFTWARE.
 
 ---
 
-This project bundles JetBrains Mono and Space Grotesk (SIL Open Font
-License 1.1). See assets/fonts/jetBrains-mono/OFL.txt and
-assets/fonts/space-grotesk/OFL.txt for the full license text.
+This project bundles Figtree, JetBrains Mono, Manrope and Space Grotesk (SIL
+Open Font License 1.1). See the OFL.txt in each family's folder under
+assets/fonts/ for the full license text.
+
+It also bundles icons from Lucide (ISC License, some of them derived from
+Feather under the MIT License), with the stroke width changed. See
+assets/icons/lucide/LICENSE for the full license text.
