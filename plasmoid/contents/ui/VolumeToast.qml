@@ -161,7 +161,7 @@ PlasmaCore.Dialog {
 
                 // Light muted icon: the mute glyph as the mask of the gold
                 // gradient with a warm drop shadow (OSD mockup v4
-                // :142-150), like ThemedSourceGlyph.qml. A plain hidden
+                // :142-150). A plain hidden
                 // Image works as the mask and is rasterised at device
                 // pixels.
                 Loader {

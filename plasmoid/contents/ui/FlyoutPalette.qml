@@ -1,0 +1,68 @@
+// The colour-token type for the flyout's four themes (Phase 20, "Precision").
+//
+// Token names and values are the "Theme" variables on the design's
+// Foundations page (devialet-desktop.figcraft); FlyoutPaletteDark, -Light,
+// -Glass and -Frosted only assign them. Each token is `required`, so a
+// palette that forgets one fails at creation with a named error.
+//
+// Glass and Frosted are the same theme at 30 % and 60 % opacity. The alpha
+// is part of surfaceTop / surfaceEnd: nothing scales it afterwards.
+//
+// The volume OSD and the settings window use ColorPalette.qml instead.
+
+import QtQuick
+
+QtObject {
+    // True for Light only. Branch on it only where Light needs a different
+    // mechanism, never to choose between two colours.
+    required property bool isLight
+
+    // ---- Surface ----
+    // Start of the flyout fill, alpha included.
+    required property color surfaceTop
+    // End of the fill, reached at 87 %. Differs from surfaceTop in Dark only.
+    required property color surfaceEnd
+    // Drop-down lists and the settings view. Opaque in every theme.
+    required property color menu
+
+    // ---- Text and lines ----
+    // Device name, readout, mute, steps, source, focus outline.
+    required property color ink
+    // dB, gear, idle power button, helper text.
+    required property color secondary
+    required property color divider
+
+    // ---- Status ----
+    // Ready dot only.
+    required property color connected
+    // Standby and not responding dot only.
+    required property color standby
+    // Dot, progress arc and "Powering on…".
+    required property color starting
+    required property color spinnerTrack
+
+    // ---- Volume slider ----
+    required property color sliderFill
+    required property color sliderThumb
+    required property color sliderTrack
+
+    // ---- Power button, on hover or focus ----
+    // Icon while the amp is on (a click turns it off).
+    required property color powerOff
+    required property color offHoverFill
+    required property color offHoverRing
+    // Icon in standby (a click turns it on).
+    required property color powerOn
+    required property color onHoverFill
+    required property color onHoverRing
+
+    // ---- Controls ----
+    // Mute and the steps.
+    required property color controlHover
+    // Device, gear, source row, menu rows.
+    required property color menuHover
+    required property color mutePress
+    required property color stepPress
+    // Settings view only: switches that are on, stepper values (ink in Light), play.
+    required property color settingsAccent
+}

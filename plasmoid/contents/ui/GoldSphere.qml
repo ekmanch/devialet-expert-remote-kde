@@ -1,4 +1,4 @@
-// The light theme's gold sphere (slider thumb, status dots):
+// The settings window's gold sphere on a light desktop (status dot):
 // radial-gradient(circle at 32% 28%, #fcecc0 0%, #f0a623 38%, #a8710b 100%)
 // + a warm drop shadow, and an optional translucent halo ring (the thumb's
 // "0 0 0 3px rgba(240,166,35,0.14)").

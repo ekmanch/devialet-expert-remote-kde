@@ -16,15 +16,13 @@ TestCase {
     height: 120
 
     Theme { id: testTheme }
-    DarkPalette { id: testColors }
-    TransparencySettings { id: testTransparency; enabled: false; percent: 100 }
+    FlyoutPaletteDark { id: testColors }
 
     ActionRow {
         id: row
         width: 268
         theme: testTheme
         colors: testColors
-        transparencySettings: testTransparency
         ampIp: "192.0.2.1"
         muted: false
         power: true

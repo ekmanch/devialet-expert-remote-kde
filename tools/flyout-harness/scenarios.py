@@ -31,7 +31,7 @@ SLIST_VALUES = ["closed", "open"]
 # FlyoutContent.themeOverride (ThemeSettings.harnessOverride), so captures do
 # not depend on the owner's own Theme setting. "dark" is the base and is left
 # out of state ids, keeping every earlier run's ids (and compares) valid.
-THEME_VALUES = ["dark", "light"]
+THEME_VALUES = ["dark", "light", "glass", "frosted"]
 
 VALUES = {
     "amp": AMP_VALUES,

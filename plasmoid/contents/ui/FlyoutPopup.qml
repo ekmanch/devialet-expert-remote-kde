@@ -48,7 +48,6 @@ PlasmaCore.Dialog {
     // (docs/DESIGN.md §3).
     required property PendingAmpState pendingAmpState
     required property VolumeSettings volumeSettings
-    required property TransparencySettings transparencySettings
     required property ThemeSettings themeSettings
 
     // Window-derived types default to visible:true; without this the
@@ -202,7 +201,6 @@ PlasmaCore.Dialog {
             plasmoidItem: flyoutPopup.plasmoidItem
             pendingAmpState: flyoutPopup.pendingAmpState
             volumeSettings: flyoutPopup.volumeSettings
-            transparencySettings: flyoutPopup.transparencySettings
             themeSettings: flyoutPopup.themeSettings
             popupVisible: flyoutPopup.visible
         }

@@ -1,0 +1,44 @@
+// The Frosted theme: Glass at 60 %, with ink for the secondary text.
+// Values: Foundations page of the design. Colours with alpha are #AARRGGBB.
+
+import QtQuick
+
+FlyoutPalette {
+    isLight: false
+
+    // ---- Surface ----
+    surfaceTop: "#990d1017"
+    surfaceEnd: "#990d1017"
+    menu: "#282b31"
+
+    // ---- Text and lines ----
+    ink: "#faf9f5"
+    secondary: "#faf9f5"
+    divider: "#29f1f3fa"
+
+    // ---- Status ----
+    connected: "#8bd8b3"
+    standby: "#b6b5b9"
+    starting: "#ffcf80"
+    spinnerTrack: "#38ffcf80"
+
+    // ---- Volume slider ----
+    sliderFill: "#f1cd9e"
+    sliderThumb: "#fffdf9"
+    sliderTrack: "#6bdce1ec"
+
+    // ---- Power button, on hover or focus ----
+    powerOff: "#ff958b"
+    offHoverFill: "#1aff958b"
+    offHoverRing: "#9eff958b"
+    powerOn: "#90ebbc"
+    onHoverFill: "#1a90ebbc"
+    onHoverRing: "#9e90ebbc"
+
+    // ---- Controls ----
+    controlHover: "#10ffffff"
+    menuHover: "#12ffffff"
+    mutePress: "#1ffaf9f5"
+    stepPress: "#24faf9f5"
+    settingsAccent: "#f1cd9e"
+}

@@ -24,7 +24,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.workspace.dbus as Dbus
 import org.kde.plasma.plasma5support as P5Support
@@ -37,8 +36,6 @@ Item {
     required property PendingAmpState pendingAmpState
     // Shared volume-range config (floor/hard-limit/step/startup dB).
     required property VolumeSettings volumeSettings
-    // Shared transparency alpha; drives the tint gradient below.
-    required property TransparencySettings transparencySettings
     // Bound one-way from FlyoutPopup.visible; drives the overlay reset on
     // flyout hide below.
     property bool popupVisible: false
@@ -47,7 +44,7 @@ Item {
     // The theme, resolved by ThemeSettings; `colors` is the flyout's
     // palette, forwarded to every child alongside `theme`.
     required property ThemeSettings themeSettings
-    readonly property ColorPalette colors: root.themeSettings.flyoutPalette
+    readonly property FlyoutPalette colors: root.themeSettings.flyoutPalette
 
     implicitWidth: theme.panelWidth
     implicitHeight: mainColumn.implicitHeight
@@ -171,9 +168,8 @@ Item {
     readonly property var chimePool: [chimeExec0, chimeExec1, chimeExec2, chimeExec3]
     property int chimeTick: 0
 
-    // Gate on the amp's live broadcast name, trimmed + lowercased (the
-    // SourceGlyph.kindFor() keyword-match precedent; never by index - see
-    // crates/protocol command.rs). Any other source: no chime at all.
+    // Gate on the amp's live broadcast name, trimmed + lowercased (never by
+    // index - see crates/protocol command.rs). Any other source: no chime at all.
     function isPcSourceActive() {
         return String(root.activeSourceName || "").trim().toLowerCase() === "optical 1";
     }
@@ -525,7 +521,7 @@ Item {
     property bool ampListOpen: false
     property bool sourceListOpen: false
     // Harness-only: a UiState key pinning the theme for a
-    // capture ("dark"/"light"; "" = follow the setting). Pushed into
+    // capture (any theme value; "" = follow the setting). Pushed into
     // ThemeSettings.harnessOverride; the harness sends "" on teardown.
     property string themeOverride: ""
     onThemeOverrideChanged: {
@@ -708,19 +704,11 @@ Item {
     // docs/DESIGN.md §7). AmpHeader's hover fill rounds its top corners to
     // the same radius so it can't paint square corners over these.
     //
-    // colors.panelTintTop/Bottom are opaque base colours; the alpha is the
-    // user's transparency setting. transparencySettings.withAlpha() reads
-    // the live alpha on every call, so Apply/OK repaints this at once.
-    Rectangle {
+    // Glass and Frosted carry their opacity in the palette's own fill colour.
+    FlyoutSurface {
         anchors.fill: parent
+        colors: root.colors
         radius: root.theme.radiusLg
-        antialiasing: true
-        // No outer border: the v2 mockups draw none in either theme
-        // (flyout :280).
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: root.transparencySettings.withAlpha(root.colors.panelTintTop) }
-            GradientStop { position: 1.0; color: root.transparencySettings.withAlpha(root.colors.panelTintBottom) }
-        }
     }
 
     ColumnLayout {
@@ -751,7 +739,6 @@ Item {
             ampIp: root.ampIp
             volumeDb: root.pendingAmpState.volumeDb
             volumeSettings: root.volumeSettings
-            transparencySettings: root.transparencySettings
             activeSourceName: root.activeSourceName
             // Same guarded mirror that arms the boot hold (see
             // onPowerStateChanged above) - slider and hold flip together.
@@ -768,7 +755,6 @@ Item {
             muted: root.pendingAmpState.muted
             power: root.power
             powerState: root.powerState
-            transparencySettings: root.transparencySettings
             onMuteToggleRequested: root.toggleMute()
             onPowerToggleRequested: root.togglePower()
         }
@@ -782,7 +768,6 @@ Item {
             activeSourceIndex: root.activeSourceIndex
             activeSourceName: root.activeSourceName
             powerState: root.powerState
-            transparencySettings: root.transparencySettings
             listOpen: root.sourceListOpen
             onToggleRequested: root.sourceListOpen = !root.sourceListOpen
         }
@@ -817,7 +802,6 @@ Item {
         colors: root.colors
         knownAmps: root.knownAmps
         ampIp: root.ampIp
-        transparencySettings: root.transparencySettings
         onClosed: root.ampListOpen = false
         onAmpChosen: ip => root.selectAmpByIp(ip)
     }
@@ -832,7 +816,6 @@ Item {
         colors: root.colors
         enabledSources: sourceSelector.enabledSources
         activeSourceIndex: root.activeSourceIndex
-        transparencySettings: root.transparencySettings
         onClosed: root.sourceListOpen = false
         onSourceChosen: (index, name) => {
             root.sourceListOpen = false;
@@ -850,16 +833,14 @@ Item {
         width: 24
         height: 24
         radius: root.theme.radiusSm
-        color: settingsTriggerArea.containsMouse ? root.colors.surface2 : "transparent"
+        color: settingsTriggerArea.containsMouse ? root.colors.menuHover : "transparent"
         z: 10
 
-        Kirigami.Icon {
+        LucideIcon {
             anchors.centerIn: parent
-            width: 15
-            height: 15
-            source: Qt.resolvedUrl("../icons/settings_gear.svg")
-            isMask: true
-            color: settingsTriggerArea.containsMouse ? root.colors.copperBright : root.colors.textFaint
+            glyph: "settings"
+            size: 15
+            color: root.colors.secondary
         }
 
         MouseArea {

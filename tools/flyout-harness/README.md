@@ -60,11 +60,11 @@ and, since Phase 7.14.0, `slist` (source list overlay open/closed, driven
 through `FlyoutContent.sourceListOpen`; collapses to `-` for
 not-connected amp values like `src` does, since the source row is
 disabled there). Since Phase 17.12.0 there is also `theme`
-(`dark`/`light`), pinned per state through the `themeOverride` UiState key
+(`dark`/`light`/`glass`/`frosted`), pinned per state through the `themeOverride` UiState key
 (`FlyoutContent.themeOverride` → `ThemeSettings.harnessOverride`) so captures
 never depend on the owner's own Theme setting. `dark` is the base, left out
 of state ids (earlier runs stay comparable) and out of `--set full`; use
-`--vary theme` to capture both. Every run clears the pin on teardown
+`--vary theme` to capture them all. Every run clears the pin on teardown
 (`themeOverride: ""`), so it never outlives the run in the live shell. The
 flyout is translucent, so compare captures across themes or runs over a
 uniform backdrop (Phase 17 capture rule), not the live desktop. Dimensions and values are

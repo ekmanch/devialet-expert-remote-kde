@@ -3,7 +3,7 @@
 // itself is PanelIcon.qml (docs/DESIGN.md §8). Keeps its
 // own small D-Bus mirror (AmpIp, DeviceName, ActiveSourceName) and its own
 // devialet-ctl DataSource. Cross-view state (volume/mute, volume range,
-// transparency, theme, power) comes from main.qml's root-anchored objects,
+// theme, power) comes from main.qml's root-anchored objects,
 // forwarded in as required properties and on to the flyout
 // (docs/DESIGN.md §3).
 
@@ -23,7 +23,6 @@ MouseArea {
     required property PlasmoidItem plasmoidItem
     required property PendingAmpState pendingAmpState
     required property VolumeSettings volumeSettings
-    required property TransparencySettings transparencySettings
     // Forwarded to the flyout and the toast.
     required property ThemeSettings themeSettings
     // The amp's PowerState, from main.qml's root mirror. Gates the wheel
@@ -57,9 +56,8 @@ MouseArea {
     readonly property var chimePool: [chimeExec0, chimeExec1, chimeExec2, chimeExec3]
     property int chimeTick: 0
 
-    // Gate on the amp's live broadcast name, trimmed + lowercased (the
-    // SourceGlyph.kindFor() keyword-match precedent; never by index - see
-    // crates/protocol command.rs). Any other source: no chime at all.
+    // Gate on the amp's live broadcast name, trimmed + lowercased (never by
+    // index - see crates/protocol command.rs). Any other source: no chime at all.
     function isPcSourceActive() {
         return String(root.activeSourceName || "").trim().toLowerCase() === "optical 1";
     }
@@ -167,7 +165,6 @@ MouseArea {
         // The shared root-anchored objects, forwarded on (docs/DESIGN.md §3).
         pendingAmpState: root.pendingAmpState
         volumeSettings: root.volumeSettings
-        transparencySettings: root.transparencySettings
         themeSettings: root.themeSettings
     }
 

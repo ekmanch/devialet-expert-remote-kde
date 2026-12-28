@@ -1,5 +1,5 @@
-// The light theme's card shadow under a control (buttons,
-// source row, volume chip, +/- steppers): flyout mockup v3 `--card-shadow:
+// The light theme's card shadow under a control of the OSD or the settings
+// window: flyout mockup v3 `--card-shadow:
 // 0 2px 8px -3px rgba(20,16,10,0.10), 0 1px 2px rgba(20,16,10,0.05)`.
 //
 // Put it inside the control's background Rectangle; `z: -1` draws it under
@@ -7,8 +7,7 @@
 // dark theme (whose cardShadow is transparent anyway).
 //
 // Like CSS box-shadow, nothing is painted under the control itself: the
-// light controls are translucent (`surface` at the palette's fixed
-// controlAlphaK, see ColorPalette.controlColor()), and a shadow left under
+// light controls are translucent in places, and a shadow left under
 // them shows through the whole face as a visibly darker fill.
 // So the shadows are drawn into a hidden layer `reach` px larger than the
 // control on every side, and a MultiEffect with an inverted mask (the

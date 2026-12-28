@@ -32,7 +32,7 @@ import QtQuick
 import QtQuick.Shapes
 import QtQuick.Effects
 
-// Root is a plain Item, as in Tick.qml: a Shape sizes itself from its
+// Root is a plain Item: a Shape sizes itself from its
 // path's bounds, the Item keeps the square slot.
 Item {
     id: glyph

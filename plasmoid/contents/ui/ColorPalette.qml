@@ -1,19 +1,15 @@
-// The colour-token type for the widget's palettes.
+// The colour-token type for the volume OSD and the settings window. The
+// flyout uses FlyoutPalette.qml; what only the settings window needs goes
+// away with it (Phase 20.5.0).
 //
-// Every colour the flyout, OSD toast and settings page
-// paint comes from one of these tokens; DarkPalette.qml and
-// LightPalette.qml are instances that only assign values. Each token is
-// `required`, so a palette that forgets one fails at creation with a
-// named error instead of silently painting black. A new colour is a new
-// token in all three files (docs/DESIGN.md §6).
+// DarkPalette.qml and LightPalette.qml are instances that only assign
+// values. Each token is `required`, so a palette that forgets one fails at
+// creation with a named error instead of silently painting black.
 //
 // Consumers declare `required property ColorPalette colors`, so qmllint
 // can check token names against this type. Not named Palette/palette:
 // QtQuick already exports a `Palette` type and every Item has a built-in
 // `palette` property.
-//
-// Theme.qml keeps fonts, sizes, radii and the volume icon map - nothing
-// that changes between palettes.
 
 import QtQuick
 
@@ -27,7 +23,6 @@ QtObject {
 
     // ---- Surfaces and controls ----
     required property color surface
-    required property color surface2
     required property color surface3
     required property color divider
 
@@ -42,56 +37,28 @@ QtObject {
     required property color textFaint
 
     // ---- Status ----
-    required property color danger
     required property color dangerBright
-    required property color success
-    required property color successBright
-    required property color warning
-    required property color warningBright
-
-    // ---- Flyout panel tint (opaque; alpha applied via TransparencySettings) ----
-    required property color panelTintTop
-    required property color panelTintBottom
 
     // ---- OSD toast background (alpha baked in) ----
     required property color osdGradientTop
     required property color osdGradientBottom
 
-    // ---- Overlay cards (amp list, source list) ----
-    required property color overlayGradientTop
-    required property color overlayGradientBottom
-    required property color overlayBorder
-    required property color overlayShadow
-
-    // ---- Flyout details ----
-    // Slider fill (dark: copper; light: flat #e2b865, not light `copper`).
+    // ---- Controls ----
+    // Fill of the toast's bar and the settings slider (dark: copper; light:
+    // flat #e2b865, not light `copper`).
     required property color accentFill
-    // Amp header hover fill.
-    required property color headerHover
-    // Muted (active) mute-button fill.
-    required property color activeFill
-    // Card shadow under controls (buttons, source row, chip, +/-);
-    // transparent in dark, which has no control shadows.
+    // Card shadow under controls; transparent in dark, which has none.
     required property color cardShadow
-
-    // ---- Resting borders of controls (flyout mockup v22) ----
-    // Mute, power, -/+ and the source row (`--btn-border`). Dark: same
-    // value as `divider`.
+    // Resting border of the toast's icon box and the settings controls.
+    // Dark: same value as `divider`.
     required property color controlBorder
-    // The source chip, drawn stronger in light (v22 :158). Dark: same value
-    // as `divider`.
-    required property color chipBorder
 
     // ---- Light-theme gradient text (GradientText.qml) ----
-    // Left -> right sweep of the volume readout and of the "DEVIALET"
-    // wordmark, and the readout's glow. Light only; dark paints these texts
-    // flat (copperBright / textFaint) and carries the flat colour in both
-    // stops.
+    // Left -> right sweep of the toast's dB value, and its glow. Light only;
+    // dark paints it flat (copperBright) and carries that in both stops.
     required property color readoutGradientStart
     required property color readoutGradientEnd
     required property color readoutGlow
-    required property color eyebrowGradientStart
-    required property color eyebrowGradientEnd
 
     // ---- Light OSD toast ----
     // The three-stop sweep of the toast's "Muted" word (`--gold-text`; the
@@ -133,35 +100,4 @@ QtObject {
     required property color segmentActiveFill
     required property color segmentActiveBorder
     required property color segmentActiveText
-
-    // ---- Control alpha, per palette ----
-    // Controls (volume -/+, mute/power, the source row and chip; not the
-    // overlay cards, see TransparencySettings.overlayAlpha) target a
-    // fraction k of the remaining gap to full opacity:
-    //   targetEffective = panelAlpha + (1 - panelAlpha) * k
-    // Solving the compositing inverse (effective = 1 - (1 - panelAlpha) *
-    // (1 - controlAlpha)) for this target gives controlAlpha = k exactly,
-    // at every panel alpha. So a flat raw alpha k is the corrected
-    // solution: no clamp, no plateau near 100 %, and no division by
-    // (1 - panelAlpha), which goes to 0 at the top of the range. A flat
-    // +N-point offset instead clamps to 1.0 and freezes the controls solid
-    // over the top of the panel range.
-    //
-    // k = 0.1, chosen live: higher k (0.3-0.5) left too large a gap on an
-    // almost-invisible panel (targetEffective = k at panelAlpha 0), and
-    // lowering k only made the already-right top end more subtle. One
-    // fixed-k model for both themes: light's earlier glass alpha (0.35 +
-    // 0.65 x panel alpha) painted grey slabs over dark wallpapers (+94
-    // levels above the panel at alpha 0.20 over black, against +20 with
-    // k = 0.1). Light's 0.1 is a starting value to tune live.
-    required property real controlAlphaK
-
-    // Background of a control (button, source row, chip, +/- steppers):
-    // `surface` at the palette's fixed controlAlphaK, painted over the
-    // panel, for both themes. `ts` is not read (k does not depend on the
-    // transparency setting - that is the point of the fixed-k model); the
-    // parameter stays so the call sites are unchanged.
-    function controlColor(ts: TransparencySettings): color {
-        return Qt.rgba(cp.surface.r, cp.surface.g, cp.surface.b, cp.controlAlphaK);
-    }
 }

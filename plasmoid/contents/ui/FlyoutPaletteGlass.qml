@@ -1,0 +1,45 @@
+// The Glass theme: a 30 % dark tint. Hard to read over a white window by
+// design; Frosted is the same theme for that case.
+// Values: Foundations page of the design. Colours with alpha are #AARRGGBB.
+
+import QtQuick
+
+FlyoutPalette {
+    isLight: false
+
+    // ---- Surface ----
+    surfaceTop: "#4c0d1017"
+    surfaceEnd: "#4c0d1017"
+    menu: "#282b31"
+
+    // ---- Text and lines ----
+    ink: "#faf9f5"
+    secondary: "#d6d8dd"
+    divider: "#29f1f3fa"
+
+    // ---- Status ----
+    connected: "#8bd8b3"
+    standby: "#b6b5b9"
+    starting: "#ffcf80"
+    spinnerTrack: "#38ffcf80"
+
+    // ---- Volume slider ----
+    sliderFill: "#f1cd9e"
+    sliderThumb: "#fffdf9"
+    sliderTrack: "#6bdce1ec"
+
+    // ---- Power button, on hover or focus ----
+    powerOff: "#ff958b"
+    offHoverFill: "#1aff958b"
+    offHoverRing: "#9eff958b"
+    powerOn: "#90ebbc"
+    onHoverFill: "#1a90ebbc"
+    onHoverRing: "#9e90ebbc"
+
+    // ---- Controls ----
+    controlHover: "#10ffffff"
+    menuHover: "#12ffffff"
+    mutePress: "#1ffaf9f5"
+    stepPress: "#24faf9f5"
+    settingsAccent: "#f1cd9e"
+}

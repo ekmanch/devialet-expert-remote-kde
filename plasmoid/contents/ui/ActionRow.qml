@@ -20,23 +20,19 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Shapes
-import org.kde.kirigami as Kirigami
 
 GridLayout {
     id: actionRow
     objectName: "actionRow"
 
     required property Theme theme
-    // Colour tokens (ColorPalette.qml), forwarded by the owner.
-    required property ColorPalette colors
+    // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
+    required property FlyoutPalette colors
     required property string ampIp
     required property bool muted
     required property bool power
     // "Off" | "Booting" | "On"
     required property string powerState
-    // Feeds colors.controlColor() for the button backgrounds: control
-    // fills track the panel alpha with a floor.
-    required property TransparencySettings transparencySettings
 
     signal muteToggleRequested()
     signal powerToggleRequested()
@@ -91,18 +87,11 @@ GridLayout {
         opacity: (actionRow.ampIp === "" || actionRow.muteInteractive) ? 1.0 : 0.4
         onClicked: actionRow.muteToggleRequested()
 
-        // The non-muted branch tracks panel alpha with a floor (see
-        // ColorPalette.controlColor()). The muted branch's tint is a
-        // state highlight, independent of the panel transparency.
         background: Rectangle {
             radius: actionRow.theme.radiusMd
-            color: actionRow.muted
-                ? actionRow.colors.activeFill
-                : actionRow.colors.controlColor(actionRow.transparencySettings)
-                // Light-theme card shadow (hidden in dark).
-                CardShadow { colors: actionRow.colors; radius: parent.radius; visible: actionRow.colors.isLight && !actionRow.muted }
+            color: muteButton.down ? actionRow.colors.mutePress : (muteButton.hovered ? actionRow.colors.controlHover : "transparent")
             border.width: 1
-            border.color: actionRow.muted ? actionRow.colors.copperDim : (parent.hovered ? actionRow.colors.copperDim : actionRow.colors.controlBorder)
+            border.color: actionRow.colors.divider
         }
         contentItem: RowLayout {
             id: muteContentRow
@@ -115,33 +104,28 @@ GridLayout {
             Layout.preferredHeight: 14
 
             Item { Layout.fillWidth: true }
-            Kirigami.Icon {
+            LucideIcon {
                 id: muteIcon
                 objectName: "muteIcon"
                 Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 13
-                implicitHeight: 13
+                size: 13
                 // The button shows the ACTION a click performs, like its
-                // label - while audible, "Mute" with the muted speaker (X);
-                // while muted, "Unmute" with the speaker and waves (flyout
-                // mockup v2 :565-566, toggleMute()). The OSD is not
-                // interactive and shows the STATE instead (VolumeToast.qml).
-                // Bundled SVGs (Theme.volumeIconSources): identical under
-                // every icon theme and a mask source for the light theme's
-                // gold glyph. isMask so `color` paints it. 13x13 in both
-                // states, so muteContentRow's height pin is unaffected.
-                source: actionRow.theme.volumeIconSources[actionRow.muted ? "high" : "mute"]
-                isMask: true
-                color: actionRow.muted ? actionRow.colors.copperBright : actionRow.colors.text
+                // label: "Mute" with the crossed-out speaker while audible,
+                // "Unmute" with the speaker and waves while muted. The OSD
+                // is not interactive and shows the STATE instead
+                // (VolumeToast.qml).
+                glyph: actionRow.muted ? "volume-2" : "volume-x"
+                color: actionRow.colors.ink
             }
             Label {
                 id: muteLabel
                 objectName: "muteLabel"
                 Layout.alignment: Qt.AlignVCenter
                 text: actionRow.muted ? "Unmute" : "Mute"
+                font.family: actionRow.theme.fontUi
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
-                color: actionRow.muted ? actionRow.colors.copperBright : actionRow.colors.text
+                font.weight: actionRow.muted ? Font.DemiBold : Font.Medium
+                color: actionRow.colors.ink
                 wrapMode: Text.NoWrap
             }
             Item { Layout.fillWidth: true }
@@ -162,18 +146,14 @@ GridLayout {
         enabled: actionRow.ampIp !== "" && actionRow.powerState !== "Booting"
         onClicked: actionRow.powerToggleRequested()
 
-        // Tracks panel alpha with a floor - see ColorPalette.controlColor().
         background: Rectangle {
             radius: actionRow.theme.radiusMd
-            color: actionRow.colors.controlColor(actionRow.transparencySettings)
-            // Light-theme card shadow (hidden in dark).
-            CardShadow { colors: actionRow.colors; radius: parent.radius }
+            // Booting has no hover state: the button is disabled then.
+            color: powerButton.hovered && powerButton.enabled ? (actionRow.power ? actionRow.colors.offHoverFill : actionRow.colors.onHoverFill) : "transparent"
             border.width: 1
-            // Booting takes priority over the hover colors: the mockup's
-            // .state-booting rule applies unconditionally, not on :hover.
-            border.color: actionRow.powerState === "Booting"
-                ? actionRow.colors.warning
-                : (powerButton.hovered ? (actionRow.power ? actionRow.colors.danger : actionRow.colors.success) : actionRow.colors.controlBorder)
+            border.color: powerButton.hovered && powerButton.enabled
+                ? (actionRow.power ? actionRow.colors.offHoverRing : actionRow.colors.onHoverRing)
+                : actionRow.colors.divider
         }
         contentItem: RowLayout {
             id: powerContentRow
@@ -187,14 +167,13 @@ GridLayout {
 
             Item { Layout.fillWidth: true }
 
-            Kirigami.Icon {
+            LucideIcon {
                 id: powerIcon
                 objectName: "powerIcon"
                 Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 13
-                implicitHeight: 13
-                source: "system-shutdown-symbolic"
-                color: powerButton.hovered ? (actionRow.power ? actionRow.colors.danger : actionRow.colors.successBright) : actionRow.colors.text
+                size: 13
+                glyph: "power"
+                color: powerButton.hovered ? (actionRow.power ? actionRow.colors.powerOff : actionRow.colors.powerOn) : actionRow.colors.secondary
                 visible: actionRow.powerState !== "Booting"
             }
 
@@ -213,7 +192,7 @@ GridLayout {
                     radius: width / 2
                     color: "transparent"
                     border.width: 2
-                    border.color: Qt.rgba(actionRow.colors.warningBright.r, actionRow.colors.warningBright.g, actionRow.colors.warningBright.b, 0.25)
+                    border.color: actionRow.colors.spinnerTrack
                 }
 
                 Shape {
@@ -228,7 +207,7 @@ GridLayout {
                     }
                     ShapePath {
                         strokeWidth: 2
-                        strokeColor: actionRow.colors.warningBright
+                        strokeColor: actionRow.colors.starting
                         fillColor: "transparent"
                         capStyle: ShapePath.RoundCap
                         PathAngleArc {
@@ -248,11 +227,12 @@ GridLayout {
                 objectName: "powerLabel"
                 Layout.alignment: Qt.AlignVCenter
                 text: actionRow.powerState === "Booting" ? "Powering on…" : (actionRow.power ? "Power Off" : "Power On")
+                font.family: actionRow.theme.fontUi
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: actionRow.powerState === "Booting"
-                    ? actionRow.colors.warningBright
-                    : (powerButton.hovered ? (actionRow.power ? actionRow.colors.danger : actionRow.colors.successBright) : actionRow.colors.text)
+                    ? actionRow.colors.starting
+                    : (powerButton.hovered ? (actionRow.power ? actionRow.colors.powerOff : actionRow.colors.powerOn) : actionRow.colors.ink)
                 wrapMode: Text.NoWrap
             }
             Item { Layout.fillWidth: true }

@@ -26,13 +26,11 @@ Popup {
     objectName: "sourceListOverlay"
 
     required property Theme theme
-    // Colour tokens (ColorPalette.qml), forwarded by the owner.
-    required property ColorPalette colors
+    // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
+    required property FlyoutPalette colors
     // Array of {name, index, enabled, selected} - enabled ones only.
     required property var enabledSources
     required property int activeSourceIndex
-    // Card background alpha - see OverlayCardBackground.qml.
-    required property TransparencySettings transparencySettings
 
     signal sourceChosen(int index, string name)
 
@@ -83,7 +81,7 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
-    background: OverlayCardBackground { theme: overlay.theme; colors: overlay.colors; transparencySettings: overlay.transparencySettings }
+    background: OverlayCardBackground { theme: overlay.theme; colors: overlay.colors }
 
     // When the list is taller than the card, it scrolls. On open, scroll
     // just far enough that the selected source is fully visible (a Popup
@@ -130,18 +128,16 @@ Popup {
                 Layout.margins: 12
                 horizontalAlignment: Text.AlignHCenter
                 text: "No sources"
-                font.family: overlay.theme.fontMono
+                font.family: overlay.theme.fontUi
+                font.weight: Font.Normal
                 font.pixelSize: 11
-                color: overlay.colors.textFaint
+                color: overlay.colors.secondary
             }
 
             Repeater {
                 id: rowRepeater
                 model: overlay.enabledSources
 
-                // `.source-option`: padding 8px 10px, gap 9, radius 9,
-                // 12.5px text-dim (copper-bright + ✓ when selected), hover
-                // surface-2, 20x20 chip at 10px.
                 delegate: Rectangle {
                     id: sourceOption
                     required property var modelData
@@ -150,14 +146,11 @@ Popup {
                     readonly property bool isCurrent: modelData.index === overlay.activeSourceIndex
 
                     Layout.fillWidth: true
-                    // Pinned (docs/DESIGN.md §5: AlignVCenter children +
-                    // a row height equal to the tallest child's height):
-                    // the 20px glyph slot is the tallest child in every state -
-                    // the 13px label's implicit height is below it - so
-                    // 20 + 2*8 padding.
+                    // Pinned (docs/DESIGN.md §5): AlignVCenter children in a
+                    // fixed row height, so nothing moves with the selection.
                     implicitHeight: 36
                     radius: overlay.theme.radiusOverlayRow
-                    color: sourceOptionArea.containsMouse ? overlay.colors.surface2 : "transparent"
+                    color: sourceOptionArea.containsMouse ? overlay.colors.menuHover : "transparent"
 
                     RowLayout {
                         anchors.left: parent.left
@@ -167,45 +160,26 @@ Popup {
                         anchors.rightMargin: 10
                         spacing: 9
 
-                        // Painted 17 px glyph (flyout mockup v2 :132-133),
-                        // no box behind it in either theme, so it reads
-                        // right over transparency + blur. The 20 px slot
-                        // keeps the objectName (harness key) and the text
-                        // position; the mockup's container is 22 px.
-                        Item {
-                            objectName: "sourceOptionChip:" + sourceOption.modelData.index
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.preferredWidth: 20
-                            Layout.preferredHeight: 20
-                            // Gold gradient + warm shadow in light.
-                            ThemedSourceGlyph {
-                                anchors.centerIn: parent
-                                colors: overlay.colors
-                                sourceName: sourceOption.modelData.name
-                                size: 17
-                            }
-                        }
-
                         Label {
                             objectName: "sourceOptionName:" + sourceOption.modelData.index
                             Layout.alignment: Qt.AlignVCenter
                             Layout.fillWidth: true
                             text: sourceOption.modelData.name
-                            font.family: overlay.theme.fontDisplay
-                            font.weight: Font.DemiBold
+                            font.family: overlay.theme.fontUi
+                            font.weight: Font.Medium
                             font.pixelSize: 13
-                            color: sourceOption.isCurrent ? overlay.colors.copperBright : overlay.colors.textDim
+                            color: overlay.colors.ink
                             wrapMode: Text.NoWrap
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
 
-                        // Painted 16 px tick (flyout mockup v2 :452-453),
-                        // not the "✓" character.
-                        Tick {
+                        LucideIcon {
                             objectName: "sourceOptionTick:" + sourceOption.modelData.index
                             Layout.alignment: Qt.AlignVCenter
-                            color: overlay.colors.copperBright
+                            glyph: "check"
+                            size: 15
+                            color: overlay.colors.ink
                             visible: sourceOption.isCurrent
                         }
                     }

@@ -18,8 +18,7 @@
 // inset 16px from the flyout's edges with the shared
 // OverlayCardBackground, 8px inner padding (`.amp-list-inner{padding:8px}`)
 // and 9px row radius. The None row, divider and empty label are Android
-// app behaviour no mockup draws. The connected dot's glow (`box-shadow`)
-// is skipped, as on AmpHeader's own dot.
+// app behaviour no mockup draws.
 
 pragma ComponentBehavior: Bound
 
@@ -32,12 +31,10 @@ Popup {
     objectName: "ampListOverlay"
 
     required property Theme theme
-    // Colour tokens (ColorPalette.qml), forwarded by the owner.
-    required property ColorPalette colors
+    // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
+    required property FlyoutPalette colors
     required property var knownAmps
     required property string ampIp
-    // Card background alpha - see OverlayCardBackground.qml.
-    required property TransparencySettings transparencySettings
 
     signal ampChosen(string ip)
 
@@ -60,7 +57,7 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
-    background: OverlayCardBackground { theme: overlay.theme; colors: overlay.colors; transparencySettings: overlay.transparencySettings }
+    background: OverlayCardBackground { theme: overlay.theme; colors: overlay.colors }
 
     contentItem: ScrollView {
         clip: true
@@ -80,7 +77,7 @@ Popup {
                 Layout.fillWidth: true
                 implicitHeight: ampNoneRow.implicitHeight + 16
                 radius: overlay.theme.radiusOverlayRow
-                color: ampNoneArea.containsMouse ? overlay.colors.surface2 : "transparent"
+                color: ampNoneArea.containsMouse ? overlay.colors.menuHover : "transparent"
 
                 RowLayout {
                     id: ampNoneRow
@@ -99,7 +96,7 @@ Popup {
                         radius: 5
                         color: "transparent"
                         border.width: 1.5
-                        border.color: ampNoneOption.isCurrent ? overlay.colors.copperBright : overlay.colors.textFaint
+                        border.color: overlay.colors.standby
                     }
 
                     ColumnLayout {
@@ -109,11 +106,10 @@ Popup {
                         Label {
                             Layout.fillWidth: true
                             text: "None"
-                            font.family: overlay.theme.fontDisplay
-                            font.weight: Font.DemiBold
-                            font.italic: true
+                            font.family: overlay.theme.fontUi
+                            font.weight: Font.Medium
                             font.pixelSize: 13
-                            color: ampNoneOption.isCurrent ? overlay.colors.copperBright : overlay.colors.textDim
+                            color: overlay.colors.ink
                             wrapMode: Text.NoWrap
                             maximumLineCount: 1
                             elide: Text.ElideRight
@@ -122,21 +118,22 @@ Popup {
                         Label {
                             Layout.fillWidth: true
                             text: "Don't connect to any amplifier"
-                            font.family: overlay.theme.fontMono
+                            font.family: overlay.theme.fontUi
+                            font.weight: Font.Normal
                             font.pixelSize: 10
-                            color: overlay.colors.textFaint
+                            color: overlay.colors.secondary
                             wrapMode: Text.NoWrap
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
                     }
 
-                    // Painted 16 px tick (flyout mockup v2 :452-453),
-                    // not the "✓" character.
-                    Tick {
+                    LucideIcon {
                         objectName: "ampNoneTick"
                         Layout.alignment: Qt.AlignVCenter
-                        color: overlay.colors.copperBright
+                        glyph: "check"
+                        size: 15
+                        color: overlay.colors.ink
                         visible: ampNoneOption.isCurrent
                     }
                 }
@@ -167,9 +164,10 @@ Popup {
                 Layout.margins: 12
                 horizontalAlignment: Text.AlignHCenter
                 text: "No amps discovered yet"
-                font.family: overlay.theme.fontMono
+                font.family: overlay.theme.fontUi
+                font.weight: Font.Normal
                 font.pixelSize: 11
-                color: overlay.colors.textFaint
+                color: overlay.colors.secondary
             }
 
             Repeater {
@@ -185,7 +183,7 @@ Popup {
                     Layout.fillWidth: true
                     implicitHeight: ampOptionRow.implicitHeight + 16
                     radius: overlay.theme.radiusOverlayRow
-                    color: ampOptionArea.containsMouse ? overlay.colors.surface2 : "transparent"
+                    color: ampOptionArea.containsMouse ? overlay.colors.menuHover : "transparent"
 
                     RowLayout {
                         id: ampOptionRow
@@ -203,18 +201,7 @@ Popup {
                             width: 10
                             height: 10
                             radius: 5
-                            // The connected amp's dot is the
-                            // gold sphere in light (flyout mockup v22
-                            // :144-146).
-                            readonly property bool gold: overlay.colors.isLight && ampOption.isCurrent
-                            color: ampOptionDot.gold ? "transparent" : (ampOption.isCurrent ? overlay.colors.copperBright : overlay.colors.textFaint)
-                            Loader {
-                                anchors.centerIn: parent
-                                active: overlay.colors.isLight
-                                visible: ampOptionDot.gold
-                                sourceComponent: GoldSphere { diameter: 10 }
-                            }
-                            opacity: ampOption.modelData.online ? 1.0 : 0.5
+                            color: ampOption.modelData.online ? overlay.colors.connected : overlay.colors.standby
                         }
 
                         ColumnLayout {
@@ -224,10 +211,10 @@ Popup {
                             Label {
                                 Layout.fillWidth: true
                                 text: ampOption.displayName !== "" ? ampOption.displayName : ampOption.modelData.ip
-                                font.family: overlay.theme.fontDisplay
-                                font.weight: Font.DemiBold
+                                font.family: overlay.theme.fontUi
+                                font.weight: Font.Medium
                                 font.pixelSize: 13
-                                color: ampOption.isCurrent ? overlay.colors.copperBright : overlay.colors.textDim
+                                color: overlay.colors.ink
                                 wrapMode: Text.NoWrap
                                 maximumLineCount: 1
                                 elide: Text.ElideRight
@@ -238,20 +225,22 @@ Popup {
                                 text: ampOption.modelData.ip
                                     + (ampOption.modelData.online ? "" : " · offline")
                                     + (ampOption.modelData.modelName !== "" ? "" : " · name unresolved")
-                                font.family: overlay.theme.fontMono
+                                font.family: overlay.theme.fontUi
+                                font.weight: Font.Normal
                                 font.pixelSize: 10
-                                color: overlay.colors.textFaint
+                                color: overlay.colors.secondary
                                 wrapMode: Text.NoWrap
                                 maximumLineCount: 1
                                 elide: Text.ElideRight
                             }
                         }
 
-                        // Painted 16 px tick, as above.
-                        Tick {
+                        LucideIcon {
                             objectName: "ampOptionTick:" + ampOption.modelData.ip
                             Layout.alignment: Qt.AlignVCenter
-                            color: overlay.colors.copperBright
+                            glyph: "check"
+                            size: 15
+                            color: overlay.colors.ink
                             visible: ampOption.isCurrent
                         }
                     }

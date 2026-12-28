@@ -1,0 +1,44 @@
+// The Light theme: opaque white.
+// Values: Foundations page of the design. Colours with alpha are #AARRGGBB.
+
+import QtQuick
+
+FlyoutPalette {
+    isLight: true
+
+    // ---- Surface ----
+    surfaceTop: "#ffffff"
+    surfaceEnd: "#ffffff"
+    menu: "#ffffff"
+
+    // ---- Text and lines ----
+    ink: "#191c20"
+    secondary: "#505863"
+    divider: "#e4e7ec"
+
+    // ---- Status ----
+    connected: "#30bd79"
+    standby: "#858b94"
+    starting: "#e6960e"
+    spinnerTrack: "#38e6960e"
+
+    // ---- Volume slider ----
+    sliderFill: "#383838"
+    sliderThumb: "#383838"
+    sliderTrack: "#d7dfe9"
+
+    // ---- Power button, on hover or focus ----
+    powerOff: "#f21636"
+    offHoverFill: "#ffeaee"
+    offHoverRing: "#f21636"
+    powerOn: "#009f47"
+    onHoverFill: "#e4f9ed"
+    onHoverRing: "#009f47"
+
+    // ---- Controls ----
+    controlHover: "#0c131825"
+    menuHover: "#0c131825"
+    mutePress: "#1f191c20"
+    stepPress: "#24191c20"
+    settingsAccent: "#f3a257"
+}

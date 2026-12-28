@@ -26,8 +26,8 @@ ColumnLayout {
     objectName: "sourceSelector"
 
     required property Theme theme
-    // Colour tokens (ColorPalette.qml), forwarded by the owner.
-    required property ColorPalette colors
+    // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
+    required property FlyoutPalette colors
     required property string ampIp
     // Raw array of {name, index, enabled, selected} objects - see
     // FlyoutContent's `unwrapSources()`/`fetchSourcesFresh()` for how
@@ -41,9 +41,6 @@ ColumnLayout {
     // (known-gotchas #10): the row is selectable only while the amp is
     // On. The last-known source name stays shown, dimmed.
     required property string powerState
-    // Feeds colors.controlColor() for the row background: control fills
-    // track the panel alpha with a floor.
-    required property TransparencySettings transparencySettings
     // Owner-driven open state (FlyoutContent.sourceListOpen) - drives the
     // caret only; the Popup itself is opened/closed by the owner.
     required property bool listOpen
@@ -80,8 +77,8 @@ ColumnLayout {
     // so an off/booting amp dims the row too.
     opacity: sourceSelector.interactive ? 1.0 : 0.4
 
-    // `.source-row`: surface bg, 1px divider border (copper-dim on hover),
-    // 11px radius, padding 9px 10px, gap 10.
+    // `.source-row`: 1px divider border, menuHover fill on hover, 11px
+    // radius, padding 9px 10px, gap 10.
     Rectangle {
         id: sourceRow
         objectName: "sourceRow"
@@ -95,12 +92,9 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: sourceRow.rowHeight + 18
         radius: sourceSelector.theme.radiusMd
-        // Tracks panel alpha with a floor - see ColorPalette.controlColor().
-        color: sourceSelector.colors.controlColor(sourceSelector.transparencySettings)
-        // Light-theme card shadow (hidden in dark).
-        CardShadow { colors: sourceSelector.colors; radius: parent.radius }
+        color: sourceRowArea.containsMouse && sourceSelector.interactive ? sourceSelector.colors.menuHover : "transparent"
         border.width: 1
-        border.color: sourceRowArea.containsMouse && sourceSelector.interactive ? sourceSelector.colors.copperDim : sourceSelector.colors.controlBorder
+        border.color: sourceSelector.colors.divider
 
         RowLayout {
             anchors.left: parent.left
@@ -110,22 +104,17 @@ ColumnLayout {
             anchors.rightMargin: 10
             spacing: 10
 
-            // Shows the ACTIVE source's glyph (the mockup's static ◉ was
-            // a shortcut): a painted 20 px glyph (flyout mockup v2
-            // :126-131), no box behind it; optical when no amp is
-            // connected. The 24 px slot keeps the objectName (harness key)
-            // and the text position; the mockup's container is 26 px.
+            // The same icon for every source. The 24 px slot keeps the
+            // objectName (harness key) and the text position.
             Item {
                 objectName: "sourceIconBadge"
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: 24
                 Layout.preferredHeight: 24
-                // Gold gradient + warm shadow in light.
-                ThemedSourceGlyph {
+                LucideIcon {
                     anchors.centerIn: parent
-                    colors: sourceSelector.colors
-                    sourceName: sourceSelector.ampIp === "" ? "" : sourceSelector.displayName
-                    size: 20
+                    glyph: "cable"
+                    color: sourceSelector.colors.ink
                 }
             }
 
@@ -139,12 +128,11 @@ ColumnLayout {
                     objectName: "sourceEyebrow"
                     Layout.fillWidth: true
                     text: "SOURCE"
-                    font.family: sourceSelector.theme.fontMono
-                    // One weight heavier in light (flyout mockup v22 :152-157).
-                    font.weight: sourceSelector.colors.isLight ? Font.Medium : Font.Normal
+                    font.family: sourceSelector.theme.fontUi
+                    font.weight: Font.Medium
                     font.pixelSize: 10
                     font.letterSpacing: 1
-                    color: sourceSelector.colors.textFaint
+                    color: sourceSelector.colors.secondary
                     wrapMode: Text.NoWrap
                     maximumLineCount: 1
                     elide: Text.ElideRight
@@ -154,24 +142,23 @@ ColumnLayout {
                     objectName: "sourceRowName"
                     Layout.fillWidth: true
                     text: sourceSelector.displayName
-                    font.family: sourceSelector.theme.fontDisplay
-                    font.weight: Font.DemiBold
+                    font.family: sourceSelector.theme.fontUi
+                    font.weight: Font.Medium
                     font.pixelSize: 13
-                    color: sourceSelector.colors.text
+                    color: sourceSelector.colors.ink
                     wrapMode: Text.NoWrap
                     maximumLineCount: 1
                     elide: Text.ElideRight
                 }
             }
 
-            // `.source-caret` - rotates 180° and turns copper while open,
-            // same as AmpHeader.qml's ampCaret.
-            Label {
+            // Turns over while the list is open, like AmpHeader.qml's.
+            LucideIcon {
                 objectName: "sourceCaret"
                 Layout.alignment: Qt.AlignVCenter
-                text: "⌄"
-                font.pixelSize: 11
-                color: sourceSelector.listOpen ? sourceSelector.colors.copperBright : sourceSelector.colors.textFaint
+                glyph: "chevron-down"
+                size: 13
+                color: sourceSelector.colors.ink
                 rotation: sourceSelector.listOpen ? 180 : 0
                 Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             }

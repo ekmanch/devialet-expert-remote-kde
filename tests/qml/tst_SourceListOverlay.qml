@@ -44,8 +44,7 @@ TestCase {
     ])
 
     Theme { id: testTheme }
-    DarkPalette { id: testColors }
-    TransparencySettings { id: testTransparency; enabled: false; percent: 100 }
+    FlyoutPaletteDark { id: testColors }
 
     // Stand-in for SourceSelector's row: same 16 px side inset, 50 px tall,
     // top edge at 231 (the post-17.1.0 flyout: window 330, row at 231).
@@ -62,7 +61,6 @@ TestCase {
         SourceListOverlay {
             theme: testTheme
             colors: testColors
-            transparencySettings: testTransparency
             enabledSources: tc.sixSources
             activeSourceIndex: 0
         }
@@ -82,7 +80,7 @@ TestCase {
     }
 
     function tickOf(rowItem, sourceIndex) {
-        // Phase 17.8.0: the painted Tick, found by its objectName.
+        // The tick icon, found by its objectName.
         return findByName(rowItem, "sourceOptionTick:" + sourceIndex);
     }
 

@@ -90,12 +90,6 @@ PlasmoidItem {
         Component.onCompleted: soundThemes.scan()
     }
 
-    TransparencySettings {
-        id: transparencySettings
-        enabled: Plasmoid.configuration.transparencyEnabled
-        percent: Plasmoid.configuration.transparencyPercent
-    }
-
     // The colour theme resolved to palettes (see ThemeSettings.qml).
     ThemeSettings {
         id: themeSettings
@@ -181,7 +175,6 @@ PlasmoidItem {
         plasmoidItem: root
         pendingAmpState: pendingAmpState
         volumeSettings: volumeSettings
-        transparencySettings: transparencySettings
         themeSettings: themeSettings
         powerState: root.ampPowerState
     }

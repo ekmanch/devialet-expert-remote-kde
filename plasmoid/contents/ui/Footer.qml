@@ -19,8 +19,8 @@ RowLayout {
     objectName: "footer"
 
     required property Theme theme
-    // Colour tokens (ColorPalette.qml), forwarded by the owner.
-    required property ColorPalette colors
+    // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
+    required property FlyoutPalette colors
     required property string ampIp
     required property bool online
 
@@ -35,10 +35,8 @@ RowLayout {
         id: footerDot
         objectName: "footerDot"
         Layout.alignment: Qt.AlignVCenter
-        // 7 px with an 8 px gap to the label (flyout mockup v22 :466-472,
-        // the header's dot-to-text proportion); in light the connected dot
-        // is the gold sphere with the header dot's shadow scaled down
-        // (:474-476).
+        // 7 px with an 8 px gap to the label, the header's dot-to-text
+        // proportion.
         width: 7
         height: 7
         radius: 3.5
@@ -47,18 +45,7 @@ RowLayout {
         // 0.75 px below the centre of "Connected". A 2 px bottom margin
         // lifts the vertically centred dot by 1 px.
         Layout.bottomMargin: 2
-        readonly property bool gold: footer.colors.isLight && footer.online
-        color: footerDot.gold ? "transparent" : (footer.online ? footer.colors.copperBright : footer.colors.textFaint)
-        Loader {
-            anchors.centerIn: parent
-            active: footer.colors.isLight
-            visible: footerDot.gold
-            sourceComponent: GoldSphere {
-                diameter: 7
-                shadowVerticalOffset: 1.5
-                shadowBlur: 0.25
-            }
-        }
+        color: footer.online ? footer.colors.connected : footer.colors.standby
     }
 
     Label {
@@ -66,11 +53,10 @@ RowLayout {
         // 3 + the row's 5 px spacing = the 8 px gap.
         Layout.leftMargin: 3
         text: footer.ampIp === "" ? "Not connected" : (footer.online ? "Connected" : "Not responding")
-        font.family: footer.theme.fontMono
-        // One weight heavier in light (flyout mockup v22 :152-157).
-        font.weight: footer.colors.isLight ? Font.Medium : Font.Normal
+        font.family: footer.theme.fontUi
+        font.weight: Font.Medium
         font.pixelSize: 10
-        color: footer.colors.textFaint
+        color: footer.colors.secondary
         wrapMode: Text.NoWrap
     }
 }

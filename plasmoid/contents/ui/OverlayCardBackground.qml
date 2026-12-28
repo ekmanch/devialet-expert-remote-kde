@@ -1,15 +1,11 @@
-// The floating-card background shared by AmpListOverlay.qml
-// and SourceListOverlay.qml (mockup v2 `.overlay-popup`: 13px radius, 1px
-// rgba(255,255,255,0.1) border, #1e1e21 -> #19191c vertical gradient,
-// soft drop shadow). One definition so the two cards can't drift apart.
+// The floating-card background shared by AmpListOverlay.qml and
+// SourceListOverlay.qml: the opaque menu colour in every theme, a 1 px
+// divider border, radius 12 and the design's menu shadow (0 8 22 #00000044).
 //
 // Kirigami.ShadowedRectangle is what qqc2-desktop-style's own Popup.qml
-// uses for its background, so this adds no new dependency class. It has
-// no gradient property, hence the inset child Rectangle carrying the
-// gradient fill (radius one less than the outer so the two curves nest
-// inside the 1px border). The shadow is drawn outside the item's own
-// bounds by design - the Popup's Overlay parent doesn't clip, and both
-// cards sit 16px inside the flyout so there is room for it.
+// uses for its background, so this adds no new dependency class. The shadow
+// is drawn outside the item's own bounds by design: the Popup's Overlay
+// parent doesn't clip, and both cards sit 16 px inside the flyout.
 
 import QtQuick
 import org.kde.kirigami as Kirigami
@@ -18,32 +14,15 @@ Kirigami.ShadowedRectangle {
     id: card
 
     required property Theme theme
-    // Colour tokens (ColorPalette.qml), forwarded by the owner.
-    required property ColorPalette colors
-    // The card's fill alpha (overlayAlpha): tracks the panel with a
-    // floor, a separate formula from the controls' controlColor() - see
-    // TransparencySettings.qml's overlayAlpha comment. Only the fills'
-    // alpha follows it; border, radius and shadow are fixed.
-    required property TransparencySettings transparencySettings
+    // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
+    required property FlyoutPalette colors
 
     radius: card.theme.radiusOverlay
-    color: card.transparencySettings.withOverlayAlpha(card.colors.overlayGradientTop)
+    color: card.colors.menu
     border.width: 1
-    border.color: card.colors.overlayBorder
-    // Approximates `box-shadow: 0 18px 44px -10px rgba(0,0,0,0.6)`.
-    shadow.size: 24
+    border.color: card.colors.divider
+    shadow.size: 22
     shadow.yOffset: 8
     shadow.xOffset: 0
-    shadow.color: card.colors.overlayShadow
-
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: 1
-        radius: card.theme.radiusOverlay - 1
-        antialiasing: true
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: card.transparencySettings.withOverlayAlpha(card.colors.overlayGradientTop) }
-            GradientStop { position: 1.0; color: card.transparencySettings.withOverlayAlpha(card.colors.overlayGradientBottom) }
-        }
-    }
+    shadow.color: "#44000000"
 }

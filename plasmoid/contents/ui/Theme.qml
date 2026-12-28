@@ -1,9 +1,9 @@
-// Fonts, sizes, radii and the volume icon map, from
-// the original flyout mockup's :root custom
-// properties. No colours: those are in ColorPalette.qml and its two
-// palettes. Plain QtObject, not `pragma Singleton` (this KPackage has no
-// qmldir module); it holds nothing that needs syncing, so each file that
-// needs it instantiates its own `Theme {}` (docs/DESIGN.md §3).
+// Fonts, sizes, radii and the volume icon map. No colours: those are in
+// FlyoutPalette.qml (flyout) and ColorPalette.qml (OSD, settings window)
+// and their instances. Plain QtObject, not `pragma Singleton` (this
+// KPackage has no qmldir module); it holds nothing that needs syncing, so
+// each file that needs it instantiates its own `Theme {}` (docs/DESIGN.md
+// §3).
 //
 // Font files live in contents/fonts/ (assets/fonts/ is outside the
 // KPackage payload) and load via
@@ -23,8 +23,7 @@ QtObject {
     // (plasma-pa's src/audioicon.cpp): muted or percent<=0 -> mute, <=25 ->
     // low, <=75 -> medium, else high. Its overdrive tiers above 100 % have
     // no meaning here: volumeFraction is clamped to 0..1. Used by
-    // VolumeToast.qml and ActionRow.qml; reuse these thresholds rather
-    // than re-deriving them.
+    // VolumeToast.qml.
     readonly property var volumeIconSources: ({
         high: Qt.resolvedUrl("../icons/audio-volume-icons/volume-high.svg"),
         medium: Qt.resolvedUrl("../icons/audio-volume-icons/volume-medium.svg"),
@@ -40,11 +39,15 @@ QtObject {
     }
 
     // ---- Fonts ----
-    // One FontLoader per weight the mockup uses (Space Grotesk
-    // 400/500/600/700, JetBrains Mono 400/500/600) - the files in
-    // contents/fonts/.
-    readonly property FontLoader _sgRegular: FontLoader { source: Qt.resolvedUrl("../fonts/space_grotesk_regular.ttf") }
-    readonly property FontLoader _sgMedium: FontLoader { source: Qt.resolvedUrl("../fonts/space_grotesk_medium.ttf") }
+    // One file per weight in use. Fixed-weight files, not the variable ones
+    // Google Fonts also offers: with those Qt ignored font.weight and
+    // painted everything at their thinnest weight (docs/DESIGN.md §6).
+    // Flyout: Figtree, and Manrope for the volume readout.
+    readonly property FontLoader _ftRegular: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_regular.ttf") }
+    readonly property FontLoader _ftMedium: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_medium.ttf") }
+    readonly property FontLoader _ftSemibold: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_semibold.ttf") }
+    readonly property FontLoader _mrRegular: FontLoader { source: Qt.resolvedUrl("../fonts/manrope_regular.ttf") }
+    // OSD, settings window and panel number: Space Grotesk, JetBrains Mono.
     readonly property FontLoader _sgSemibold: FontLoader { source: Qt.resolvedUrl("../fonts/space_grotesk_semibold.ttf") }
     readonly property FontLoader _sgBold: FontLoader { source: Qt.resolvedUrl("../fonts/space_grotesk_bold.ttf") }
     readonly property FontLoader _jbRegular: FontLoader { source: Qt.resolvedUrl("../fonts/jetbrains_mono_regular.ttf") }
@@ -53,12 +56,13 @@ QtObject {
 
     // Family names, available once a weight of each family has loaded.
     // "" (Qt's default UI font) while loading, rather than blank text.
-    readonly property string fontDisplay: theme._sgRegular.status === FontLoader.Ready ? theme._sgRegular.font.family : ""
+    readonly property string fontUi: theme._ftRegular.status === FontLoader.Ready ? theme._ftRegular.font.family : ""
+    // The flyout's volume readout only.
+    readonly property string fontVolume: theme._mrRegular.status === FontLoader.Ready ? theme._mrRegular.font.family : ""
+    // For `font.features` on every volume number: all digits equally wide.
+    readonly property var tabularDigits: ({ "tnum": 1 })
+    readonly property string fontDisplay: theme._sgSemibold.status === FontLoader.Ready ? theme._sgSemibold.font.family : ""
     readonly property string fontMono: theme._jbRegular.status === FontLoader.Ready ? theme._jbRegular.font.family : ""
-
-    // The mockup's --font-body (Inter) is not bundled; body text leaves
-    // font.family unset and uses Plasma's system UI font. A deliberate
-    // substitution.
 
     // ---- Spacing/sizing constants reused across the restyle ----
     readonly property int panelWidth: 300
@@ -66,12 +70,10 @@ QtObject {
     readonly property int radiusMd: 11
     readonly property int radiusSm: 8
 
-    // ---- Overlay cards (mockup v2 `.overlay-popup`) ----
-    // AmpListOverlay.qml and SourceListOverlay.qml render as floating cards
-    // inset from the flyout's edges. Their radius is an explicit constant,
-    // not Kirigami.Units.cornerRadius, which has nothing to do with these
+    // ---- Overlay cards ----
+    // AmpListOverlay.qml and SourceListOverlay.qml, and the rows in them.
+    // Not Kirigami.Units.cornerRadius, which has nothing to do with these
     // self-drawn cards.
-    readonly property int radiusOverlay: 13
-    // `.amp-option` / `.source-option` border-radius: 9px.
-    readonly property int radiusOverlayRow: 9
+    readonly property int radiusOverlay: 12
+    readonly property int radiusOverlayRow: 8
 }

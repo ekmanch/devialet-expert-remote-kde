@@ -43,7 +43,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **The daemon owns pending command state.** After `NotifyVolumeCommand` / `NotifyMuteCommand`, `VolumeDb` / `Muted` show the commanded value until a broadcast confirms it or 400 ms pass (`PENDING_COMMAND_TIMEOUT`), then fall back to the amp. One owner means every surface (panel icon, flyout, OSD) shows the same value; per-view copies diverged before Phase 5.
 
-**Shared cross-view state is a root-anchored `QtObject`, forwarded as a `required property`.** `PendingAmpState`, `VolumeSettings`, `TransparencySettings` and `ThemeSettings` are instantiated once at `main.qml`'s root (the one owner that outlives both representations) and passed down `CompactRepresentation → FlyoutPopup → FlyoutContent`. Never reach into a sibling's state; there is no QML singleton in this KPackage. `required` makes a missed hand-off fail at load instead of silently diverging. Per-file constants with nothing to keep in sync (`Theme.qml`) are re-instantiated per file instead.
+**Shared cross-view state is a root-anchored `QtObject`, forwarded as a `required property`.** `PendingAmpState`, `VolumeSettings` and `ThemeSettings` are instantiated once at `main.qml`'s root (the one owner that outlives both representations) and passed down `CompactRepresentation → FlyoutPopup → FlyoutContent`. Never reach into a sibling's state; there is no QML singleton in this KPackage. `required` makes a missed hand-off fail at load instead of silently diverging. Per-file constants with nothing to keep in sync (`Theme.qml`) are re-instantiated per file instead.
 
 **Post-boot volume hold.** The amp misreports its volume after a boot and drops volume commands sent too early (gotchas #8, #9), so once a boot confirms, the startup volume is sent 500 ms later and the display holds that value until a confirmed match after the send, or 1.5 s (`PendingAmpState.qml`). Every standby boot takes this path, not only the widget's own: a power click arms it at click time, a boot started elsewhere (phone app, IR remote, front panel) arms it on the daemon's `BootObserved` signal, which precedes the `On` push (`FlyoutContent.qml` `noteObservedBoot`). The widget's startup volume therefore applies to every boot it sees; a companion app sending its own startup volume a moment later changes nothing when the values agree and lands as a normal push when they don't. A mains cycle is not covered: the amp goes silent while still reporting On, so there is no edge to observe.
 
@@ -79,20 +79,28 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **Executable-engine command strings come from a small, fixed set.** The engine is shared by all of plasmashell, and every never-seen command string adds a key to every executable DataSource's property map and rebuilds its metaobject, a cost that grows until the shell restarts (a chime with a growing `--tick N` drove the UI thread to ~95 % CPU). Never put counters, timestamps or measured values in a command string: wrap counters at a measured bound (`--tick k`, k < 16), let the program fetch per-call data itself, or keep the value space small (one string per volume step). Count the distinct strings a new `connectSource()` call can produce and say so in a comment.
 
-## 6. Light theme
+## 6. Themes
 
-A Dark / Light / Follow system setting (kcfg `theme`, default `system`). Design record: `docs/context-on-light-theme-arc-phase-17.md`.
+Follow system / Light / Dark / Glass / Frosted (kcfg `theme`, default `system`; Follow system picks Light or Dark only, an unknown value paints Dark). Design record of the first light theme: `docs/context-on-light-theme-arc-phase-17.md`.
+
+**The flyout has its own four palettes** (Phase 20.1.0). `FlyoutPalette.qml` is the token type, `FlyoutPaletteLight/Dark/Glass/Frosted.qml` assign the values of the design's Foundations page, token for token. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°.
+
+**The OSD keeps its own look** through `ColorPalette.qml`, `DarkPalette.qml` and `LightPalette.qml`: light on Light, dark on the other three. The settings window uses the same three files until Phase 20.5.0 removes it. The rules below about `ColorPalette` and the gold effects are about these two only.
+
+**Fonts are bundled as one file per weight, never as a variable font.** From Google's variable files Qt 6.12 ignored `font.weight` and painted every weight at the thinnest one (only `font.variableAxes` moved it), so any label that forgot the axis would look wrong. **Test fonts with the user's own ones hidden** (a `FONTCONFIG_FILE` that lists only `/usr/share/fonts`, plus an empty `XDG_CONFIG_HOME`): an installed Figtree covers up a broken bundle.
+
+**Icons in the flyout are Lucide files** painted by `LucideIcon.qml`, which turns off Kirigami's rounding to standard icon sizes (17 px would become 16).
 
 **Palettes.** `Theme.qml` holds no colours: fonts, sizes, radii and the volume icon map only. Every colour is a typed `required` token in `ColorPalette.qml`; `DarkPalette.qml` and `LightPalette.qml` only assign values; consumers declare `required property ColorPalette colors`. A new colour is a new token in all three files, with the dark value equal to what dark painted before. Branch on `colors.isLight` only where the themes need a different mechanism (a gradient or effect against a flat fill), never to choose between two colours.
 
 **Who picks the palette.**
-- Flyout and OSD toast: `ThemeSettings.qml` (root-anchored), which exposes `flyoutPalette` and `osdPalette` separately so a per-surface split later is one key and one binding.
+- Flyout and OSD toast: `ThemeSettings.qml` (root-anchored), which exposes `flyoutPalette` (a `FlyoutPalette`) and `osdPalette` (a `ColorPalette`).
 - Settings page: the **desktop's** scheme, since it cannot reach `main.qml`'s root. Plasma's own header, button bar, other tabs and About icon stay in the scheme's colours.
 - Sidebar icon: picked from `SystemPalette.window`'s lightness, because it must be right synchronously.
 
 **Follow system** reads the XDG portal's `org.freedesktop.appearance color-scheme` once plus a change watcher (`SystemScheme.qml`): `1` dark, `2` light; anything else, an error or no reply in 2 s falls back to `Kirigami.Theme.backgroundColor`'s brightness. Starts dark.
 
-**One `LightPalette` for all three surfaces;** the owner kept the flyout's darker dim/faint text everywhere. In light the flyout follows the transparency setting, the toast is opaque white; dark keeps its hardcoded 0.94 gradient. Controls use the fixed-k opacity model in both themes (`ColorPalette.controlColor()`).
+**OSD toast opacity:** opaque white in light, a hardcoded 0.94 gradient in dark. In light it and the settings window use the darker dim/faint text the owner chose for the earlier light flyout.
 
 **Gold effects** (`GradientMask`, `GradientText`, `GoldSphere`, `CardShadow`, all `MultiEffect`):
 1. Build effect items in a `Loader { active: colors.isLight }` with layers on from creation; toggling `layer.enabled` later stopped masking after a theme flip. Keep the plain item in the layout with transparent text and paint over it, so geometry is identical in both themes.
@@ -106,7 +114,7 @@ A Dark / Light / Follow system setting (kcfg `theme`, default `system`). Design 
 
 **Flyout radius stays 16 px**, on the main and the settings view (the older mockups draw 12, the Phase 20 design 16; the owner confirmed 16 on 2026-12-28; it matches Better Blur DX's corner radius and the 7.14.0 precedent). The old Darkly corner seam came from Darkly's Bezier frame corner under our circular one; the `NoBackground` Dialog removed the frame, so it is gone. Don't hand-replicate a theme's corner curve.
 
-**No blur setting.** Real blur needs `KWindowEffects::enableBlurBehind`, which is C++ only. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the Transparency setting is the only appearance control we own.
+**No blur setting.** Real blur needs `KWindowEffects::enableBlurBehind`, which is C++ only. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the theme is the only appearance control we own.
 
 **Real transparency is impossible on a shell-managed popup** (`AppletPopup` has no `NoBackground`; a theme's translucent frame is the theme's doing), which is why the flyout is a hand-built `Dialog` (section 3).
 

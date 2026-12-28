@@ -25,17 +25,14 @@ ColumnLayout {
     objectName: "volumeBlock"
 
     required property Theme theme
-    // Colour tokens (ColorPalette.qml), forwarded by the owner.
-    required property ColorPalette colors
+    // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
+    required property FlyoutPalette colors
     required property string ampIp
     // undefined | number - see header comment.
     required property var volumeDb
     // Shared, root-anchored volume-range config (floor/hard-limit/step dB)
     // - see VolumeSettings.qml.
     required property VolumeSettings volumeSettings
-    // Feeds colors.controlColor() for the -/+ buttons and the source chip:
-    // control fills track the panel alpha with a floor.
-    required property TransparencySettings transparencySettings
     required property string activeSourceName
     // The daemon's PowerState ("Off"/"Booting"/"On"), fed from
     // FlyoutContent's own mirror - the same property whose change handler
@@ -88,39 +85,24 @@ ColumnLayout {
                 // Bound to the slider's live value, not volumeDb, so the
                 // readout tracks a drag continuously.
                 text: (volumeBlock.ampIp !== "" && volumeBlock.volumeDb !== undefined) ? volumeSlider.value.toFixed(1) : "—"
-                font.family: volumeBlock.theme.fontMono
-                font.weight: Font.Medium
+                font.family: volumeBlock.theme.fontVolume
+                // Tabular digits: the readout must not change width with
+                // the value.
+                font.weight: Font.Normal
+                font.features: volumeBlock.theme.tabularDigits
                 font.pixelSize: 26
-                // In light the Label only holds the layout
-                // (transparent text) and the gold gradient + glow is
-                // painted over it, so the row's geometry is the same in
-                // both themes.
-                color: volumeBlock.colors.isLight ? "transparent" : volumeBlock.colors.copperBright
+                color: volumeBlock.colors.ink
                 wrapMode: Text.NoWrap
-
-                Loader {
-                    anchors.fill: parent
-                    active: volumeBlock.colors.isLight
-                    sourceComponent: GradientText {
-                        text: dbValueLabel.text
-                        font: dbValueLabel.font
-                        startColor: volumeBlock.colors.readoutGradientStart
-                        endColor: volumeBlock.colors.readoutGradientEnd
-                        glow: true
-                        // The token carries the CSS alpha; MultiEffect
-                        // takes colour and opacity separately.
-                        glowColor: Qt.rgba(volumeBlock.colors.readoutGlow.r, volumeBlock.colors.readoutGlow.g, volumeBlock.colors.readoutGlow.b, 1)
-                        glowOpacity: volumeBlock.colors.readoutGlow.a
-                    }
-                }
             }
             Label {
                 id: dbUnitLabel
                 objectName: "dbUnitLabel"
                 Layout.alignment: Qt.AlignVCenter
                 text: "dB"
+                font.family: volumeBlock.theme.fontUi
+                font.weight: Font.Medium
                 font.pixelSize: 12
-                color: volumeBlock.colors.textDim
+                color: volumeBlock.colors.secondary
                 Layout.leftMargin: 3
                 wrapMode: Text.NoWrap
             }
@@ -136,13 +118,9 @@ ColumnLayout {
             // grow the chip once the fillWidth spacer above reaches 0.
             Layout.maximumWidth: 140
             radius: 999
-            // Tracks panel alpha with a floor - see
-            // ColorPalette.controlColor().
-            color: volumeBlock.colors.controlColor(volumeBlock.transparencySettings)
-            // Light-theme card shadow (hidden in dark).
-            CardShadow { colors: volumeBlock.colors; radius: parent.radius }
+            color: "transparent"
             border.width: 1
-            border.color: volumeBlock.colors.chipBorder
+            border.color: volumeBlock.colors.divider
             implicitWidth: sourceChipLabel.implicitWidth + 18
             implicitHeight: sourceChipLabel.implicitHeight + 6
 
@@ -153,11 +131,10 @@ ColumnLayout {
                 width: parent.width - 18
                 horizontalAlignment: Text.AlignHCenter
                 text: volumeBlock.activeSourceName !== "" ? volumeBlock.activeSourceName : "—"
-                font.family: volumeBlock.theme.fontMono
-                // One weight heavier in light (flyout mockup v22 :152-157).
-                font.weight: volumeBlock.colors.isLight ? Font.Medium : Font.Normal
+                font.family: volumeBlock.theme.fontUi
+                font.weight: Font.Medium
                 font.pixelSize: 11
-                color: volumeBlock.colors.textFaint
+                color: volumeBlock.colors.secondary
                 wrapMode: Text.NoWrap
                 maximumLineCount: 1
                 elide: Text.ElideRight
@@ -185,20 +162,17 @@ ColumnLayout {
             implicitHeight: 26
             background: Rectangle {
                 radius: volumeBlock.theme.radiusSm
-                color: volumeBlock.colors.controlColor(volumeBlock.transparencySettings)
-                // Light-theme card shadow (hidden in dark).
-                CardShadow { colors: volumeBlock.colors; radius: parent.radius }
+                color: volumeDownButton.down ? volumeBlock.colors.stepPress : (volumeDownButton.hovered ? volumeBlock.colors.controlHover : "transparent")
                 border.width: 1
-                border.color: parent.hovered ? volumeBlock.colors.copperDim : volumeBlock.colors.controlBorder
+                border.color: volumeBlock.colors.divider
             }
-            contentItem: Label {
-                text: parent.text
-                font.family: volumeBlock.theme.fontDisplay
-                font.weight: Font.DemiBold
-                font.pixelSize: 14
-                color: parent.hovered ? volumeBlock.colors.copperBright : volumeBlock.colors.text
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
+            contentItem: Item {
+                LucideIcon {
+                    anchors.centerIn: parent
+                    glyph: "minus"
+                    size: 14
+                    color: volumeBlock.colors.ink
+                }
             }
         }
 
@@ -237,42 +211,23 @@ ColumnLayout {
                 width: volumeSlider.availableWidth
                 height: 4
                 radius: 999
-                color: volumeBlock.colors.surface3
+                color: volumeBlock.colors.sliderTrack
 
                 Rectangle {
                     width: volumeSlider.visualPosition * parent.width
                     height: parent.height
                     radius: 999
-                    color: volumeBlock.colors.accentFill
+                    color: volumeBlock.colors.sliderFill
                 }
             }
 
-            // Flat copperBright disc in dark; in light the mockup's gold
-            // sphere (flyout mockup v3 :99-100 - radial
-            // #fcecc0/#f0a623/#a8710b, `0 1px 3px rgba(110,72,10,.35)` shadow,
-            // 3 px rgba(240,166,35,.14) halo). Same 15 px footprint in both,
-            // so nothing moves.
-            handle: Item {
+            handle: Rectangle {
                 x: volumeSlider.leftPadding + volumeSlider.visualPosition * (volumeSlider.availableWidth - width)
                 y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
                 width: 15
                 height: 15
-
-                Rectangle {
-                    anchors.fill: parent
-                    visible: !volumeBlock.colors.isLight
-                    radius: 999
-                    color: volumeBlock.colors.copperBright
-                }
-                GoldSphere {
-                    anchors.fill: parent
-                    visible: volumeBlock.colors.isLight
-                    diameter: 15
-                    haloWidth: 3
-                    shadowColor: "#6e480a"
-                    shadowVerticalOffset: 1
-                    shadowBlur: 0.2
-                }
+                radius: 7.5
+                color: volumeBlock.colors.sliderThumb
             }
 
             // Scroll to adjust volume. acceptedButtons: Qt.NoButton lets
@@ -334,20 +289,17 @@ ColumnLayout {
             implicitHeight: 26
             background: Rectangle {
                 radius: volumeBlock.theme.radiusSm
-                color: volumeBlock.colors.controlColor(volumeBlock.transparencySettings)
-                // Light-theme card shadow (hidden in dark).
-                CardShadow { colors: volumeBlock.colors; radius: parent.radius }
+                color: volumeUpButton.down ? volumeBlock.colors.stepPress : (volumeUpButton.hovered ? volumeBlock.colors.controlHover : "transparent")
                 border.width: 1
-                border.color: parent.hovered ? volumeBlock.colors.copperDim : volumeBlock.colors.controlBorder
+                border.color: volumeBlock.colors.divider
             }
-            contentItem: Label {
-                text: parent.text
-                font.family: volumeBlock.theme.fontDisplay
-                font.weight: Font.DemiBold
-                font.pixelSize: 14
-                color: parent.hovered ? volumeBlock.colors.copperBright : volumeBlock.colors.text
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
+            contentItem: Item {
+                LucideIcon {
+                    anchors.centerIn: parent
+                    glyph: "plus"
+                    size: 14
+                    color: volumeBlock.colors.ink
+                }
             }
         }
     }
