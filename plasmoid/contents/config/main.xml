@@ -12,19 +12,17 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name="" />
   <group name="General">
-    <!-- Appearance. transparencyEnabled/transparencyPercent drive the
-         flyout's panel tint via TransparencySettings.qml; the percent is
-         OPACITY (alpha = percent/100). Not called "transparencyLevel":
-         old installs still carry an orphaned key of that name (value
-         100), and kcfg would pick it up instead of this default. -->
-    <!-- Colour theme for the flyout and the OSD toast: "dark",
-         "light" or "system" (follow the desktop's scheme). Read by
-         ThemeSettings.qml; the settings page itself follows its window's
-         scheme, not this (docs/DESIGN.md §6). -->
+    <!-- Colour theme for the flyout and the OSD toast: "system" (follow the
+         desktop's light or dark scheme), "light", "dark", "glass" or
+         "frosted". Read by ThemeSettings.qml; the settings page itself
+         follows its window's scheme, not this (docs/DESIGN.md §6). -->
     <entry name="theme" type="String">
       <default>system</default>
     </entry>
 
+    <!-- Unused since the themes carry their own opacity (Phase 20.1.0);
+         kept so 20.3.0 can turn a stored value into Glass or Frosted. The
+         percent is OPACITY. -->
     <entry name="transparencyEnabled" type="Bool">
       <default>true</default>
     </entry>

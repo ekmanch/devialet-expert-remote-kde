@@ -60,13 +60,14 @@ KCM.SimpleKCM {
     readonly property var stepValues: [0.5, 1, 2]
 
     // main.xml `theme`: the widget's colour theme for the flyout and the
-    // OSD (read by ThemeSettings.qml). Order matches the segments:
-    // Dark, Light, Follow system.
-    readonly property var themeModes: ["dark", "light", "system"]
+    // OSD (read by ThemeSettings.qml). Order matches the segments.
+    readonly property var themeModes: ["dark", "light", "glass", "frosted", "system"]
     property string cfg_theme: "system"
     readonly property string cfg_themeDefault: root.shippedDefaults.theme
 
-    // Appearance: see main.xml and TransparencySettings.qml.
+    // Without a control since the themes carry their own opacity (Phase
+    // 20.1.0). Still here because Plasma expects a cfg_<name> for every
+    // main.xml entry, and 20.3.0 reads the stored values once.
     property bool cfg_transparencyEnabled: true
     property int cfg_transparencyPercent: 90
     readonly property bool cfg_transparencyEnabledDefault: root.shippedDefaults.transparencyEnabled
@@ -379,7 +380,7 @@ KCM.SimpleKCM {
             SegmentedControl {
                 id: themeSegmented
                 colors: root.colors
-                labels: ["Dark", "Light", "Follow system"]
+                labels: ["Dark", "Light", "Glass", "Frosted", "Follow system"]
                 activeIndex: root.themeModes.indexOf(root.cfg_theme)
                 onPicked: index => root.cfg_theme = root.themeModes[index]
             }
@@ -422,143 +423,6 @@ KCM.SimpleKCM {
                 Layout.topMargin: 14
                 Layout.preferredHeight: 1
                 color: root.colors.divider
-            }
-        }
-
-        SettingsRow {
-            colors: root.colors
-            name: "Transparency"
-            desc: "Let the desktop show through the widget when it's open"
-
-            SettingsSwitch {
-                id: transparencySwitch
-                colors: root.colors
-                checked: root.cfg_transparencyEnabled
-                // Stateless switch: store the value here (SettingsSwitch.qml).
-                onToggled: (checked) => root.cfg_transparencyEnabled = checked
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: -6
-            Layout.bottomMargin: 8
-            spacing: 10
-            // Mockup's .kcm-sub-row.disabled - dims/disables the slider
-            // whenever Transparency is off, matching toggleTransSub().
-            opacity: transparencySwitch.checked ? 1.0 : 0.35
-            enabled: transparencySwitch.checked
-
-            // Names what the slider sets: the toggle turns the effect on,
-            // the slider is opacity, higher = more solid (configDialog
-            // mockup v31 `.kcm-slider-label` :186-190). The stored value
-            // is unchanged (TransparencySettings.qml).
-            Label {
-                objectName: "opacityLabel"
-                text: "Opacity"
-                font.pixelSize: 12
-                color: root.colors.textDim
-            }
-
-            // Full 0..100 range, step 1, as mocked. Below ~50% the panel
-            // tint all but disappears while the opaque chrome stays solid.
-            Slider {
-                id: transparencySlider
-                Layout.fillWidth: true
-                // Widens the hit area beyond the painted 4px track / 15px
-                // handle: a Slider's interaction region is its bounds, not
-                // what it paints. Same 26px as VolumeBlock.qml's slider.
-                implicitHeight: 26
-                from: 0
-                to: 100
-                stepSize: 1
-                value: root.cfg_transparencyPercent
-                onMoved: root.cfg_transparencyPercent = value
-
-                // Same track/handle styling as VolumeBlock.qml's slider,
-                // inline since this is the page's only slider.
-                background: Rectangle {
-                    x: transparencySlider.leftPadding
-                    y: transparencySlider.topPadding + transparencySlider.availableHeight / 2 - height / 2
-                    implicitHeight: 4
-                    width: transparencySlider.availableWidth
-                    height: 4
-                    radius: 999
-                    color: root.colors.surface3
-
-                    Rectangle {
-                        width: transparencySlider.visualPosition * parent.width
-                        height: parent.height
-                        radius: 999
-                        // accentFill (copper in dark, flat gold in light),
-                        // as the flyout's slider.
-                        color: root.colors.accentFill
-                    }
-                }
-
-                // The dark disc or the light gold sphere (15 px, 3 px halo;
-                // configDialog mockup v30 :87-88), as in VolumeBlock.qml.
-                handle: Item {
-                    x: transparencySlider.leftPadding + transparencySlider.visualPosition * (transparencySlider.availableWidth - width)
-                    y: transparencySlider.topPadding + transparencySlider.availableHeight / 2 - height / 2
-                    width: 15
-                    height: 15
-
-                    Rectangle {
-                        anchors.fill: parent
-                        visible: !root.colors.isLight
-                        radius: 999
-                        color: root.colors.copperBright
-                    }
-                    Loader {
-                        anchors.fill: parent
-                        active: root.colors.isLight
-                        sourceComponent: Ui.GoldSphere {
-                            diameter: 15
-                            haloWidth: 3
-                            shadowColor: "#6e480a"
-                            shadowVerticalOffset: 1
-                            shadowBlur: 0.2
-                        }
-                    }
-                }
-
-                // Scroll-to-adjust, as VolumeBlock.qml's slider:
-                // Qt.NoButton lets press/drag reach the Slider, deltas
-                // accumulate in 120-unit notches (org.kde.desktop's
-                // Slider.qml convention), one notch = one stepSize, and
-                // scroll up increases.
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.NoButton
-
-                    property int wheelDelta: 0
-
-                    onWheel: (wheel) => {
-                        if (transparencySlider.pressed) return;
-
-                        const delta = (wheel.angleDelta.y || -wheel.angleDelta.x) * (wheel.inverted ? -1 : 1);
-                        wheelDelta += delta;
-                        while (wheelDelta >= 120) {
-                            wheelDelta -= 120;
-                            root.cfg_transparencyPercent = Math.min(transparencySlider.to, root.cfg_transparencyPercent + transparencySlider.stepSize);
-                        }
-                        while (wheelDelta <= -120) {
-                            wheelDelta += 120;
-                            root.cfg_transparencyPercent = Math.max(transparencySlider.from, root.cfg_transparencyPercent - transparencySlider.stepSize);
-                        }
-                    }
-                }
-            }
-
-            Label {
-                text: Math.round(transparencySlider.value) + "%"
-                font.family: root.theme.fontMono
-                font.pixelSize: 11
-                // Neutral in light (mockup v30 :108).
-                color: root.colors.controlValueText
-                Layout.preferredWidth: 34
-                horizontalAlignment: Text.AlignRight
             }
         }
 
