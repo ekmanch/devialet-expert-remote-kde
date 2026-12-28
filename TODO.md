@@ -41,7 +41,7 @@ The copper/graphite look, the move from system tray to panel applet, the first s
 - [x] 4.3.1 Booting presentation in the widget
 - [x] 4.4.0 General page added to Plasma's ConfigDialog
 - [x] 4.4.0.1 General category icon in the settings sidebar
-- [ ] 4.4.0.2 About page polish, including its own icon
+- [ ] 4.4.0.2 About page polish, including its own icon (superseded by Phase 20, which removes the settings window)
 - [x] 4.4.1 Full settings page UI, controls not yet wired
 - [x] 4.4.2 Volume step size wired
 - [x] 4.4.2.1 Blur row moved below Transparency and dimmed with it
@@ -215,6 +215,33 @@ The copper dot replaced by a monochrome glyph in the panel's text colour, in two
 - [x] 19.9.0 Removed the unused `devialet_icon_glow_dot.svg`
 - [x] 19.10.0 No number while the volume is not known (amp off, booting, no amp): the panel icon collapses to the glyph alone, no dash
 - [x] 19.11.0 Hover tooltip removed (`VolumeHoverTooltip.qml` and its mockup): the icon and the OSD already show everything it did
+
+## Phase 20: Precision redesign and in-flyout settings
+
+A new look for the flyout and the panel number, in four themes (Light, Dark, Glass, Frosted), and settings moved into the flyout. There is no separate settings window any more: every change applies at once and is stored in a conf file. Design: `devialet-desktop.figcraft` in the `devialet-expert-remote-design` repo; exact colours, type and measurements are on its Foundations page. The volume OSD is not part of this phase and keeps its current look. The mockup's example values are not defaults: keep the widget's own.
+
+Known limits, settled before the phase: the widget cannot ask for the blur behind Glass and Frosted (that needs C++), nor detect whether it is on. It comes from Better Blur DX with `org.kde.plasmashell` force-blurred. Both themes stay plain fills of 30% and 60%, with no fallback that pretends to detect it. Glass is hard to read over a white window by design: Frosted is the same theme at a higher opacity for exactly that case.
+
+- [ ] 20.0.0 Spike on the real desktop, before building. Record the answers in `docs/DESIGN.md`:
+  - Can Glass and Frosted keep the design's drop shadow? It needs transparent margins inside the window, and force-blur may blur those too. If so, drop the shadow on these two themes.
+  - The flyout keeps a fixed size (the user never resizes it), but the settings view is 342 × 316 and the main view 320 × 243. Does it switch between the two sizes cleanly while open, on every panel edge? If the change in width shows as a sideways jump, keep settings at 320 wide.
+  - Does the file picker close the flyout, and does holding it open or reopening it on the settings view work?
+  - Can the applet replace Plasma's own `configure` action, so that "Configure…" in the right-click menu opens the flyout's settings view (as plasma-pa does)?
+  - Does `QtCore.Settings` with `location` create, read and write the file from plasmashell, with real booleans and numbers back after a restart?
+- [ ] 20.1.0 Themes, fonts and icons. Four palettes from the Foundations page replace the copper/graphite and light-gold ones in the flyout, and the theme values become `system`, `light`, `dark`, `glass`, `frosted` (Follow system picks Light or Dark only). Bundle Figtree and Manrope (Google Fonts) and the Lucide icons with their licences. Manrope is a variable font that starts at its thinnest weight, so set weight 400 explicitly; tabular digits on every volume number. Dark's 165° gradient needs `QtQuick.Shapes`. Remove the palettes, gold effects, glyphs and fonts nothing uses afterwards; the OSD still needs its own colours, Space Grotesk and JetBrains Mono, and shows its dark look on Glass and Frosted.
+- [ ] 20.2.0 Flyout rebuilt to the "Flyout › …" frames, at 320 × 243, with all of today's behaviour kept: pending-command mask, boot and post-boot hold, hard limit, wheel pacing, drag, disabled states, Not responding, No amplifier, the "None" row in the amplifier list. Frames marked "(draft)" are placeholders until the owner's design for them is in. Fixed positions, so nothing moves when the digits, Mute/Unmute or the state change. Lists stay inside the flyout and scroll when longer. Every control works by keyboard with the 2 px focus outline; animations stop when Plasma's animations are off.
+- [ ] 20.3.0 Settings store. One root-level owner reads and writes `~/.config/devialet-expert-remote.conf` through `QtCore.Settings`, with keys, defaults and validation in that one place; everything that reads `Plasmoid.configuration` reads it instead. A missing, damaged or out-of-range value falls back to its default, and floor < ceiling and startup within both always hold.
+  - First run with no conf file: copy every setting from the old Plasma storage once, so nobody loses theirs. Keep `main.xml` for one release as the source only. Transparency off or opacity 80% and up keeps the old theme; Dark (or Follow system resolving to Dark) at 45 to 79% becomes Frosted and below 45% Glass; Light stays Light.
+  - The conf file has no change notification: a hand edit is picked up at the next Plasma start. Say so in the README.
+- [ ] 20.4.0 Settings view in the flyout, to the "Settings › …" frames: a back arrow and three tabs, General (theme, panel icon, show volume in panel, launch at login), Volume (step, startup and source switch, floor, ceiling) and Feedback (chime, its three sound sources, play). The gear opens it and the back arrow or Esc returns; reopening the flyout starts on the main view. The background is opaque in every theme and the height is the same on every tab. The opacity slider goes away; Glass and Frosted replace it.
+  - Side-scrolling anywhere over the settings view switches tabs: right for the next one, left for the previous one, stopping at the first and last. One mouse notch or one touchpad swipe moves one tab. It does nothing while a drop-down list is open, and never changes the volume or a setting.
+  - Restore defaults, the version number and the GitHub link are in today's settings window but not in the mockup yet. Ask the owner where they go before building; don't drop them.
+  - Changes apply and are saved at once. Steppers stop where the limits meet, and moving a limit takes the startup volume along when it has to. A limit that would move the amp's current volume is applied only once the stepping has paused, so the amp does not follow every click. Restoring defaults writes as one change.
+  - Launch at login still asks systemd for its state and shows a failure in its row.
+- [ ] 20.5.0 Remove the settings window: `config.qml`, `ConfigGeneral.qml`, and the components and icons only it used. Point "Configure…" to the settings view as found in 20.0.0. Plasma's own Keyboard Shortcuts and About pages cannot be removed, but then nothing in the widget leads to them.
+- [ ] 20.6.0 Panel number in Figtree with tabular digits, behaviour unchanged.
+- [ ] 20.7.0 Tests and docs. QtTest for the store (first run, migration, bad values, limits, restore) and the settings view, updated geometry tests, new harness allowlist for the four themes. Rewrite `docs/DESIGN.md` §4 and §6, and update `CLAUDE.md` (layout, design file pages, config notes), the README text and screenshots, and the AUR package if file lists or licences changed.
+- [ ] 20.8.0 Owner check on the real desktop and amp. **Remind the owner to look specifically at the shadow around Glass and Frosted.** Also: all four themes over a bright and a dark window, volume spans of 15, 30 and 42 dB, horizontal and vertical panel, 100% and a fractional scale, keyboard only, migration from the installed version, and every setting surviving a Plasma restart.
 
 ## Later
 
