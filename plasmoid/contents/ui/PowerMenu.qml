@@ -101,7 +101,7 @@ Popup {
                     anchors.fill: parent
                     hoverEnabled: true
                     onPositionChanged: mouse => menu.cursor.pointerMoved(option.index, optionArea.mapToItem(null, mouse.x, mouse.y))
-                    onExited: menu.cursor.pointerLeft(-1)
+                    onExited: menu.cursor.pointerLeft()
                     onClicked: menu.powerChosen(option.modelData.on)
                 }
             }

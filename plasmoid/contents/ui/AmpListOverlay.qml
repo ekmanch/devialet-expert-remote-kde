@@ -228,7 +228,7 @@ Popup {
                 hoverEnabled: true
                 function rowAt(y) { return Math.floor(y / overlay.rowHeight); }
                 onPositionChanged: mouse => overlay.cursor.pointerMoved(rowArea.rowAt(mouse.y), rowArea.mapToItem(null, mouse.x, mouse.y))
-                onExited: overlay.cursor.pointerLeft(-1)
+                onExited: overlay.cursor.pointerLeft()
                 onClicked: mouse => overlay.choose(rowArea.rowAt(mouse.y))
             }
         }
@@ -281,7 +281,7 @@ Popup {
                 anchors.fill: parent
                 hoverEnabled: true
                 onPositionChanged: mouse => overlay.cursor.pointerMoved(overlay.noneRow, noneArea.mapToItem(null, mouse.x, mouse.y))
-                onExited: overlay.cursor.pointerLeft(-1)
+                onExited: overlay.cursor.pointerLeft()
                 onClicked: overlay.choose(overlay.noneRow)
             }
         }

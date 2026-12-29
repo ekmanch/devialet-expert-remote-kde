@@ -85,7 +85,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **A flyout button is never `enabled: false` itself.** `FlyoutButton.qml` is an Item whose inner button is disabled while the icon and label sit outside it, so our own dimming is the only one. That inner button lies above the icon and label, with only the fill below them: Qt's text items take the hover even without a link, and a button under them stopped looking hovered wherever there was text. Anything that takes the mouse goes above the text it covers. A dimmed group whose parts overlap (the slider's fill and thumb) needs `layer.enabled` as well, or one shows through the other.
 
-**One highlighted row per list, moved by pointer and keyboard alike** (`ListCursor.qml`): filled under the pointer, a 2 px ring under the keyboard. The first pointer position seen after opening is ignored, or a list opened by keyboard under a resting pointer loses its ring. Closing a list hands the focus back to its button.
+**One highlighted row per list, moved by pointer and keyboard alike** (`ListCursor.qml`): filled under the pointer, a 2 px ring under the keyboard. With the pointer off the rows, and right after opening by mouse, no row is highlighted; the check alone marks the chosen one (the owner's call on 2026-12-29, where the design's frames also fill the chosen row). The first pointer position seen after opening is ignored, or a list opened by keyboard under a resting pointer loses its ring. Closing a list hands the focus back to its button.
 
 **The lists have their own scroll bar** (`ThinScrollBar.qml`): an attached Controls `ScrollBar` sets its own position and size and cannot be placed as the design has it.
 

@@ -65,9 +65,10 @@ Popup {
         onKeyboardMoved: index => overlay.reveal(index)
     }
 
-    // Opens with the chosen source highlighted and in view.
+    // Opens with the chosen source in view, and the focus ring on it when
+    // opened by keyboard.
     function show(keyboard) {
-        overlay.cursor.reset(overlay.chosenRow, keyboard);
+        overlay.cursor.reset(keyboard ? Math.max(0, overlay.chosenRow) : -1, keyboard);
         flick.contentY = 0;
         overlay.open();
         overlay.reveal(overlay.chosenRow);
@@ -188,7 +189,7 @@ Popup {
 
                 function rowAt(y) { return Math.floor(y / overlay.rowHeight); }
                 onPositionChanged: mouse => overlay.cursor.pointerMoved(rowArea.rowAt(mouse.y), rowArea.mapToItem(null, mouse.x, mouse.y))
-                onExited: overlay.cursor.pointerLeft(overlay.chosenRow)
+                onExited: overlay.cursor.pointerLeft()
                 onClicked: mouse => overlay.choose(rowArea.rowAt(mouse.y))
             }
         }

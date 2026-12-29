@@ -39,9 +39,10 @@ QtObject {
         cursor.currentIndex = index;
     }
 
-    // rest: the row to fill while no pointer is over the list.
-    function pointerLeft(rest) {
-        if (!cursor.keyboard) cursor.currentIndex = rest;
+    // No row is highlighted then: falling back to the chosen one made the
+    // highlight jump across the list, to a row its check already marks.
+    function pointerLeft() {
+        if (!cursor.keyboard) cursor.currentIndex = -1;
     }
 
     function moveTo(index) {

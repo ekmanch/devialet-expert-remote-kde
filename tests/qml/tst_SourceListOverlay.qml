@@ -108,16 +108,29 @@ TestCase {
         compare(flick.contentY, 0, "the first source is chosen, so the list is at the top");
     }
 
-    function test_chosen_source_is_in_view_and_highlighted_data() {
+    function test_chosen_source_is_in_view_and_checked_data() {
         return eightSources.map(function (s) { return { tag: s.name, sourceIndex: s.index }; });
     }
-    function test_chosen_source_is_in_view_and_highlighted(data) {
+    function test_chosen_source_is_in_view_and_checked(data) {
         const flick = openWith(eightSources, data.sourceIndex);
         const rowItem = part("sourceOption:" + data.sourceIndex);
         const top = rowItem.mapToItem(flick, 0, 0).y;
         verify(top >= 0 && top + rowItem.height <= flick.height, "row at " + top + " in a viewport of " + flick.height);
-        verify(Qt.colorEqual(rowItem.color, testColors.menuHover));
         verify(part("sourceOptionTick:" + data.sourceIndex).visible);
+        compare(rowItem.color.a, 0, "the check alone marks it");
+    }
+
+    // Nothing is highlighted once the pointer is off the rows, wherever it left.
+    function test_highlight_goes_with_the_pointer() {
+        openWith(threeSources, 0);
+        const last = part("sourceOption:2");
+        const filled = () => threeSources.filter(s => part("sourceOption:" + s.index).color.a > 0).map(s => s.name);
+        mouseMove(last, 20, 10);
+        mouseMove(last, 22, 12);
+        tryVerify(() => filled().join() === "Roon Ready");
+        mouseMove(last, 22, 40);
+        tryVerify(() => filled().length === 0);
+        verify(part("sourceOptionTick:0").visible);
     }
 
     // The highlight follows the pointer, the check stays.
