@@ -167,6 +167,7 @@ MouseArea {
         pendingAmpState: root.pendingAmpState
         volumeSettings: root.volumeSettings
         themeSettings: root.themeSettings
+        settingsStore: root.settingsStore
     }
 
     property int wheelDelta: 0

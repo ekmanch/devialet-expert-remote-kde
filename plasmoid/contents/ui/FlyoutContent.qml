@@ -1,7 +1,8 @@
 // The flyout content root, hosted in FlyoutPopup.qml's mainItem. Holds
 // the flyout's amp state and command surface and places the parts:
 // AmpHeader, VolumeReadout, MuteButton, VolumeBlock, SourceSelector, plus
-// the three overlay Popups (AmpListOverlay, SourceListOverlay, PowerMenu).
+// the three overlay Popups (AmpListOverlay, SourceListOverlay, PowerMenu), and
+// SettingsView, which takes the place of all of them.
 //
 // The flyout is 320 x 243 in every state and every part has a fixed place in
 // it (docs/DESIGN.md §3).
@@ -39,8 +40,10 @@ Item {
     required property PendingAmpState pendingAmpState
     // Shared volume-range config (floor/hard-limit/step/startup dB).
     required property VolumeSettings volumeSettings
-    // Bound one-way from FlyoutPopup.visible; drives the overlay reset on
-    // flyout hide below.
+    // Every setting, for the settings view (see SettingsStore.qml).
+    required property SettingsStore settingsStore
+    // Bound one-way from FlyoutPopup.visible; drives the reset on flyout hide
+    // below.
     property bool popupVisible: false
 
     readonly property Theme theme: Theme {}
@@ -521,6 +524,29 @@ Item {
         }
     }
 
+    // The settings' play button: the sound at its own level, without
+    // devialet-chime, whose gain only means something while scrolling. The
+    // no-op assignment keeps overlapping presses' command strings apart (the
+    // engine keys its jobs by them); it wraps, so there are at most 16 per
+    // sound (docs/DESIGN.md §5).
+    property int playTick: 0
+    function playSound(path) {
+        const cmd = "DEVIALET_PREVIEW_TICK=" + (root.playTick % 16)
+            + " paplay --volume=65536 " + root.volumeSettings.soundThemes.shellQuote(path);
+        root.playTick += 1;
+        playExec.connectSource(cmd);
+    }
+    P5Support.DataSource {
+        id: playExec
+        engine: "executable"
+        connectedSources: []
+        onNewData: function (source, data) {
+            if (data["exit code"] !== 0)
+                console.warn("[FlyoutContent] playing the chime sound failed - exit code:", data["exit code"], "stderr:", data["stderr"]);
+            disconnectSource(source);
+        }
+    }
+
     // The four-slot round-robin pool maybeChime() cycles through - see
     // the chimePool comment above. Same shape as `exec`,
     // distinct log prefix so the journal trail can be grepped per slot.
@@ -575,6 +601,46 @@ Item {
     // then starts with the focus ring, and returns the focus when it closes.
     property bool openedByKeyboard: false
 
+    // The settings view, in place of the main one. The flyout always opens on
+    // the main view.
+    property bool settingsOpen: false
+    property alias settingsTab: settingsView.tab
+    // Choose the chime's sound file; FlyoutPopup.qml has the dialog.
+    signal chimeFileRequested()
+
+    readonly property DaemonAutostart daemonAutostart: DaemonAutostart {}
+    // Already asked for once here, so the settings open with the answers.
+    Component.onCompleted: root.daemonAutostart.refresh()
+
+    onSettingsOpenChanged: {
+        if (root.settingsOpen) {
+            root.ampListOpen = false;
+            root.sourceListOpen = false;
+            root.powerMenuOpen = false;
+            settingsView.reset();
+        }
+    }
+    function openSettings(keyboard) {
+        root.settingsOpen = true;
+        // Tab continues from here either way.
+        if (keyboard) settingsView.focusBack();
+        else settingsView.forceActiveFocus();
+    }
+    function closeSettings() {
+        const keyboard = root.Window.activeFocusItem?.visualFocus === true;
+        root.settingsOpen = false;
+        if (keyboard) ampHeader.settingsItem.focusFromKeyboard();
+        else root.forceActiveFocus();
+    }
+
+    // Escape: one step back inside the flyout. False on the main view, where
+    // it closes the flyout. An open list has taken the key before this.
+    function stepBack() {
+        if (!root.settingsOpen) return false;
+        settingsView.back();
+        return true;
+    }
+
     function toggleOverlay(flag, keyboard) {
         root.openedByKeyboard = keyboard;
         root[flag] = !root[flag];
@@ -596,11 +662,12 @@ Item {
         root.themeSettings.harnessOverride = root.themeOverride;
     }
 
-    // Reset the lists when the flyout hides, so none is already expanded on
-    // the next open (a QtQuick Popup does not reset on window hide on its
+    // Reset when the flyout hides, so that it opens on the main view and with
+    // no list expanded (a QtQuick Popup does not reset on window hide on its
     // own).
     onPopupVisibleChanged: {
         if (!root.popupVisible) {
+            root.settingsOpen = false;
             root.ampListOpen = false;
             root.sourceListOpen = false;
             root.powerMenuOpen = false;
@@ -780,7 +847,7 @@ Item {
 
     AmpHeader {
         id: ampHeader
-        visible: !root.sourceListOpen
+        visible: !root.sourceListOpen && !root.settingsOpen
         theme: root.theme
         colors: root.colors
         ampState: root.ampState
@@ -789,7 +856,7 @@ Item {
         powerMenuOpen: root.powerMenuOpen
         animate: root.animate
         onToggleRequested: root.toggleOverlay("ampListOpen", ampHeader.deviceItem.visualFocus)
-        onSettingsRequested: Plasmoid.internalAction("configure")?.trigger()
+        onSettingsRequested: root.openSettings(ampHeader.settingsItem.visualFocus)
         onPowerRequested: root.pressPower(ampHeader.powerItem.visualFocus)
     }
 
@@ -798,7 +865,7 @@ Item {
         id: controls
         objectName: "flyoutControls"
         anchors.fill: parent
-        visible: !root.ampListOpen
+        visible: !root.ampListOpen && !root.settingsOpen
 
         // What the source list covers besides the header.
         readonly property bool volumeShown: !root.sourceListOpen
@@ -868,6 +935,23 @@ Item {
             listOpen: root.sourceListOpen
             onClicked: root.toggleOverlay("sourceListOpen", sourceSelector.visualFocus)
         }
+    }
+
+    SettingsView {
+        id: settingsView
+        anchors.fill: parent
+        visible: root.settingsOpen
+        theme: root.theme
+        colors: root.colors
+        settingsStore: root.settingsStore
+        soundThemes: root.volumeSettings.soundThemes
+        autostart: root.daemonAutostart
+        ampState: root.ampState
+        version: Plasmoid?.metaData?.version ?? ""
+        animate: root.animate
+        onCloseRequested: root.closeSettings()
+        onFileRequested: root.chimeFileRequested()
+        onPlayRequested: path => root.playSound(path)
     }
 
     // The overlays: each a Popup parented to the control that opens it (a

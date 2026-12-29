@@ -26,8 +26,9 @@ Item {
     // False while the flyout is hidden or Plasma's animations are off.
     required property bool animate
 
-    // The two popups' positioning parents, and where the focus returns.
+    // Where the focus returns; the first and last also place their popup.
     readonly property alias deviceItem: deviceButton
+    readonly property alias settingsItem: settingsButton
     readonly property alias powerItem: powerButton
 
     signal toggleRequested()

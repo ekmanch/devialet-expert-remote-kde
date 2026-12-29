@@ -29,9 +29,11 @@
 //   error. They are bound to the content's implicit size, which is never 0
 //   once FlyoutContent has loaded.
 
+import QtCore
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import QtQuick.Dialogs as QtDialogs
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
@@ -49,6 +51,7 @@ PlasmaCore.Dialog {
     required property PendingAmpState pendingAmpState
     required property VolumeSettings volumeSettings
     required property ThemeSettings themeSettings
+    required property SettingsStore settingsStore
 
     // Window-derived types default to visible:true; without this the
     // popup opens on plasmashell startup. Initial value only, not a
@@ -116,6 +119,35 @@ PlasmaCore.Dialog {
         height: alongX ? Window.height + 1 : (parent ? parent.height : 0)
     }
 
+    // The settings' "Choose…" for the chime's sound file. The flyout stays
+    // open behind it (docs/DESIGN.md §9). A property, because the Dialog's
+    // default property is mainItem.
+    readonly property Loader chimeFileDialog: Loader {
+        active: false
+        sourceComponent: QtDialogs.FileDialog {
+            title: "Choose Chime Sound"
+            parentWindow: flyoutPopup
+            // What paplay decodes, through libsndfile.
+            nameFilters: ["Audio files (*.oga *.ogg *.opus *.wav *.flac *.mp3)", "All files (*)"]
+            currentFolder: {
+                const file = flyoutPopup.settingsStore.chimeSoundFile;
+                return file !== "" ? "file://" + encodeURI(file.substring(0, file.lastIndexOf("/")))
+                    : StandardPaths.writableLocation(StandardPaths.HomeLocation);
+            }
+            Component.onCompleted: open()
+            onAccepted: {
+                flyoutPopup.settingsStore.write({ chimeSoundFile: decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")) });
+                flyoutPopup.endFileDialog();
+            }
+            onRejected: flyoutPopup.endFileDialog()
+        }
+    }
+    function endFileDialog() {
+        flyoutPopup.chimeFileDialog.active = false;
+        // Without the focus, a click elsewhere would no longer close it.
+        if (flyoutPopup.visible) flyoutPopup.requestActivate();
+    }
+
     // It's a MouseEventListener to get all the events, matching
     // CompactApplet.qml's own comment on why (so the eventfilter can
     // catch them).
@@ -160,18 +192,22 @@ PlasmaCore.Dialog {
             function onVisibleChanged() { flyoutMainItem.fixOverlay("visible " + flyoutPopup.visible); }
         }
 
-        Keys.onEscapePressed: flyoutPopup.visible = false
+        // From the settings back to the main view, from there closed.
+        function goBack() {
+            if (!flyoutContent.stepBack()) flyoutPopup.visible = false;
+        }
+        Keys.onEscapePressed: flyoutMainItem.goBack()
 
         // A QtQuick.Controls Popup reparents its content into the
         // window's Overlay.overlay, a sibling of mainItem, so
         // Keys.onEscapePressed never sees Escape while focus is in an open
         // overlay. This window-scoped Shortcut does: the first press
-        // closes the overlay, the second the window.
+        // closes the overlay, the next goes on from there.
         Shortcut {
             sequence: "Escape"
             context: Qt.WindowShortcut
             enabled: flyoutPopup.visible
-            onActivated: flyoutPopup.visible = false
+            onActivated: flyoutMainItem.goBack()
         }
 
         // Relay focus into the real flyout content - the same
@@ -202,7 +238,9 @@ PlasmaCore.Dialog {
             pendingAmpState: flyoutPopup.pendingAmpState
             volumeSettings: flyoutPopup.volumeSettings
             themeSettings: flyoutPopup.themeSettings
+            settingsStore: flyoutPopup.settingsStore
             popupVisible: flyoutPopup.visible
+            onChimeFileRequested: flyoutPopup.chimeFileDialog.active = true
         }
     }
 }

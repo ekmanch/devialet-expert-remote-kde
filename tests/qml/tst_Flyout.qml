@@ -8,6 +8,7 @@
 
 pragma ComponentBehavior: Bound
 
+import QtCore
 import QtQuick
 import QtTest
 import "../../plasmoid/contents/ui"
@@ -35,6 +36,7 @@ TestCase {
     }
     PendingAmpState { id: pending }
     ThemeSettings { id: themes; mode: "dark" }
+    SettingsStore { id: store; location: StandardPaths.writableLocation(StandardPaths.TempLocation) + "/flyout.conf" }
 
     Component {
         id: flyoutComponent
@@ -45,6 +47,9 @@ TestCase {
             pendingAmpState: pending
             volumeSettings: settings
             themeSettings: themes
+            settingsStore: store
+            // Never the real one (see fakesystemctl.sh).
+            daemonAutostart.systemctl: "sh " + String(Qt.resolvedUrl("fakesystemctl.sh")).replace("file://", "")
             function runCtl(args) { sent = sent.concat([args]); }
             function beginPowerOnBoot() { sent = sent.concat(["BeginPowerOnBoot"]); }
         }
@@ -56,7 +61,7 @@ TestCase {
         property int count: 0
         sequence: "Escape"
         context: Qt.WindowShortcut
-        onActivated: windowEscape.count += 1
+        onActivated: if (!tc.flyout.stepBack()) windowEscape.count += 1
     }
 
     property var flyout: null
@@ -102,6 +107,13 @@ TestCase {
     }
     // The press area of one of the flyout's buttons.
     function button(name) { return findChild(part(name), "button"); }
+
+    // Nothing else here loads the window, and an error in it leaves the panel
+    // icon without a flyout.
+    function test_window_compiles() {
+        const window = Qt.createComponent("../../plasmoid/contents/ui/FlyoutPopup.qml");
+        compare(window.status, Component.Ready, window.errorString());
+    }
 
     // ---- states
 
