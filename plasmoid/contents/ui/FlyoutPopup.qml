@@ -74,6 +74,13 @@ PlasmaCore.Dialog {
         }
     }
 
+    // Straight to the settings view, for "Configure…" (main.qml). Shown first:
+    // hiding is what resets the flyout to the main view.
+    function openSettings() {
+        flyoutPopup.visible = true;
+        flyoutContent.openSettings(false);
+    }
+
     // Panel-edge anchor for Dialog::popupPosition() - see header. Declared
     // here (so this file owns the whole positioning story) but reparented
     // into the panel scene, as a child of the icon item, so that

@@ -5,6 +5,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.workspace.dbus as Dbus
@@ -42,29 +43,17 @@ PlasmoidItem {
     }
     Component.onCompleted: {
         settingsStore.start(Plasmoid.configuration);
-        settingsWindow.takeChanges();
+        // Plasma's own text, already translated and with the widget's name.
+        configureAction.text = Plasmoid.internalAction("configure")?.text ?? "Configure…";
+        Plasmoid.setInternalAction("configure", configureAction);
     }
 
-    // Until 20.5.0 removes the settings window: it still writes to Plasma's
-    // storage, so pass its changes on, all of one Apply together (limits
-    // that move together are only valid together). Plasma also signals
-    // settings that did not change, and the store may differ on those (a
-    // theme converted from the old opacity), hence the comparison.
-    Connections {
-        id: settingsWindow
-        target: Plasmoid.configuration
-        property var seen: ({})
-        function onValueChanged() { Qt.callLater(settingsWindow.pass); }
-        function takeChanges() {
-            const changes = {};
-            for (const key in settingsStore.defaults) {
-                const value = Plasmoid.configuration[key];
-                if (value !== settingsWindow.seen[key]) changes[key] = value;
-                settingsWindow.seen[key] = value;
-            }
-            return changes;
-        }
-        function pass() { settingsStore.write(settingsWindow.takeChanges()); }
+    // "Configure…" in the right-click menu: opens the settings in the flyout
+    // instead of Plasma's settings window (docs/DESIGN.md §4).
+    PlasmaCore.Action {
+        id: configureAction
+        icon.name: "configure"
+        onTriggered: (root.compactRepresentationItem as CompactRepresentation)?.openSettings()
     }
 
     // Volume range and chime settings, root-anchored and forwarded like
@@ -90,10 +79,9 @@ PlasmoidItem {
         onLimitsSettled: root.applyImmediateClamp()
     }
 
-    // Widget-side theme-id -> file resolver, the same SoundThemes.qml the
-    // settings page uses (see its header for why it is per-file). Rescans
-    // when the pinned theme changes, so a theme installed after the shell
-    // started resolves without a restart.
+    // Theme-id -> file resolver, also for the settings view. Rescans when
+    // the pinned theme changes, so a theme installed after the shell started
+    // resolves without a restart.
     SoundThemes {
         id: soundThemes
         readonly property string watchedPinnedTheme: settingsStore.chimePinnedTheme

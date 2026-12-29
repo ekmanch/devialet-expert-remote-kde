@@ -157,6 +157,9 @@ MouseArea {
         }
     }
 
+    // For "Configure…" (main.qml).
+    function openSettings() { flyoutPopup.openSettings(); }
+
     // The flyout (see FlyoutPopup.qml). Always instantiated and usually
     // hidden, like volumeToast below.
     FlyoutPopup {
