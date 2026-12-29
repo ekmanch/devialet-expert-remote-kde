@@ -65,7 +65,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 ## 4. Settings
 
-**`SettingsStore.qml` owns every setting** (Phase 20.3.0): keys, defaults, validation and the file, `~/.config/devialet-expert-remote.conf`, written through `QtCore.Settings`. Nothing else reads `Plasmoid.configuration`, except `main.qml` for the first-run copy and the settings window's changes. Settings change only through `write()`, which takes all settings that depend on each other in one call, validates the result as a whole and shows readers one change, with nothing in between. The file belongs to the user, not to one widget: two widgets would share it, but would not see each other's changes until a restart.
+**`SettingsStore.qml` owns every setting** (Phase 20.3.0): keys, defaults, validation and the file, `~/.config/devialet-expert-remote.conf`, written through `QtCore.Settings`. Nothing else reads `Plasmoid.configuration`, except `main.qml` for the first-run copy. Settings change only through `write()`, which takes all settings that depend on each other in one call, validates the result as a whole and shows readers one change, with nothing in between. The file belongs to the user, not to one widget: two widgets would share it, but would not see each other's changes until a restart.
 
 **What the widget reads is always valid,** whatever is in the file. A missing, damaged or out-of-range value reads as its default, and a bad one is replaced in the file at the next start. If floor and ceiling clash, the floor gives way (its default, or 1 dB below the ceiling), because the ceiling is the safety limit; the startup volume moves to the nearer limit.
 
@@ -75,17 +75,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **Launch at login shows what systemd says,** and stores nothing. The last answer stays up while the next one is on its way, so the switch does not flicker. A click shows at once and goes back if systemd refuses, with the reason in the row until the settings are opened again. Restore defaults also enables it, because `install.sh` does.
 
-**The settings window still writes to Plasma's storage** until 20.5.0 removes it, and `main.qml` passes its changes on. It compares with the values it saw last, because one Apply signals settings that did not change as well. The rest of this section is about that window.
-
-**Plasma provides the dialog.** `Plasmoid.internalAction("configure")` already opens one with Keyboard Shortcuts and About; `contents/config/config.qml` + `main.xml` add our General page beside them (they cannot be removed). No `metadata.json` key is involved.
-
-**`ConfigCategory.source` resolves relative to `contents/ui/`,** wherever `config.qml` lives, for bare strings and `Qt.resolvedUrl` alike. Our pages live in `contents/config/`, so they are referenced as `"../config/ConfigGeneral.qml"`. The wrong path shows up as a misleading Kirigami `PageRow` "Could not convert argument" error that breaks every other page for that dialog session.
-
-**Every control in the window persists to KConfig, not just applies its effect.** Each control has a `main.xml` entry, is read on load and written on change; a control that only drives its effect resets on the next open. Exception: a control that mirrors external state (Launch at login shows real `systemctl --user is-enabled` output) stores nothing. Verify settings work through a dialog reopen and a widget reload, not an in-session toggle.
-
-**Non-KConfig controls ride Apply/OK through two undocumented page hooks:** a `bool unsavedChanges` property (enables Apply, triggers the discard prompt) and a `saveConfig()` function (called on Apply and OK before the `cfg_*` copy-back, so it must not touch `cfg_*`). OK closes the dialog at once, so an async failure can only be logged and re-queried on the next open; only Apply can show it inline. Classify `systemctl --user is-enabled` by its stdout token, not its exit code (`disabled` and "bus unreachable" both exit 1).
-
-**One About page icon for every theme.** Plasma renders `metadata.json`'s icon name through the icon theme, once per shell process, and our page never coexists with the About page, so nothing of ours can change it. Do not plan a light/dark About icon without a new Plasma API.
+**"Configure…" opens the settings view, not a window** (Phase 20.5.0). `main.qml` replaces Plasma's `configure` action with its own, keeping Plasma's translated text, and the action opens the flyout on the settings view. There is no `config.qml`, so Plasma has no page of ours to show. Its Keyboard Shortcuts and About pages cannot be removed, but nothing in the widget leads to them.
 
 **The Add Widgets picker icon is a theme icon, not a bundled file.** `KPlugin.Icon` is resolved by name through `QIcon::fromTheme`, so the icon is installed into hicolor (`~/.local/share/icons/` by `install-plasmoid.sh`, `/usr/share/icons/` by the PKGBUILD). The panel icon is a separate mechanism again: drawn in QML, not an icon file (section 8).
 
@@ -115,7 +105,7 @@ Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system
 
 **Only menus are opaque,** with a shadow and no outline (`OverlayCardBackground.qml`): the power options, and the lists inside settings (`SettingsMenu.qml`). A settings list opens below its picker, the theme list on top of it, and one with no room for all its rows scrolls: the sound theme list shows two. The settings view itself, including its Restore defaults confirmation, uses the theme's own background. A hovered name is painted at 85 % in menus and at full strength in the two lists that fill the flyout.
 
-**The OSD keeps its own look** through `ColorPalette.qml`, `DarkPalette.qml` and `LightPalette.qml`: light on Light, dark on the other three. The settings window uses the same three files until Phase 20.5.0 removes it. The rules below about `ColorPalette` and the gold effects are about these two only.
+**The OSD keeps its own look** through `ColorPalette.qml`, `DarkPalette.qml` and `LightPalette.qml`: light on Light, dark on the other three. The rules below about `ColorPalette` and the gold effects are about the OSD only.
 
 **Fonts are bundled as one file per weight, never as a variable font.** From Google's variable files Qt 6.12 ignored `font.weight` and painted every weight at the thinnest one (only `font.variableAxes` moved it), so any label that forgot the axis would look wrong. **Test fonts with the user's own ones hidden** (a `FONTCONFIG_FILE` that lists only `/usr/share/fonts`, plus an empty `XDG_CONFIG_HOME`): an installed Figtree covers up a broken bundle.
 
@@ -123,16 +113,13 @@ Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system
 
 **Palettes.** `Theme.qml` holds no colours: fonts, sizes, radii and the volume icon map only. Every colour is a typed `required` token in `ColorPalette.qml`; `DarkPalette.qml` and `LightPalette.qml` only assign values; consumers declare `required property ColorPalette colors`. A new colour is a new token in all three files, with the dark value equal to what dark painted before. Branch on `colors.isLight` only where the themes need a different mechanism (a gradient or effect against a flat fill), never to choose between two colours.
 
-**Who picks the palette.**
-- Flyout and OSD toast: `ThemeSettings.qml` (root-anchored), which exposes `flyoutPalette` (a `FlyoutPalette`) and `osdPalette` (a `ColorPalette`).
-- Settings page: the **desktop's** scheme, since it cannot reach `main.qml`'s root. Plasma's own header, button bar, other tabs and About icon stay in the scheme's colours.
-- Sidebar icon: picked from `SystemPalette.window`'s lightness, because it must be right synchronously.
+**Who picks the palette:** `ThemeSettings.qml` (root-anchored), for the flyout and the OSD toast. It exposes `flyoutPalette` (a `FlyoutPalette`) and `osdPalette` (a `ColorPalette`).
 
 **Follow system** reads the XDG portal's `org.freedesktop.appearance color-scheme` once plus a change watcher (`SystemScheme.qml`): `1` dark, `2` light; anything else, an error or no reply in 2 s falls back to `Kirigami.Theme.backgroundColor`'s brightness. Starts dark.
 
-**OSD toast opacity:** opaque white in light, a hardcoded 0.94 gradient in dark. In light it and the settings window use the darker dim/faint text the owner chose for the earlier light flyout.
+**OSD toast opacity:** opaque white in light, a hardcoded 0.94 gradient in dark. In light it uses the darker dim/faint text the owner chose for the earlier light flyout.
 
-**Gold effects** (`GradientMask`, `GradientText`, `GoldSphere`, `CardShadow`, all `MultiEffect`):
+**Gold effects** (`GradientMask`, `GradientText`, `CardShadow`, all `MultiEffect`):
 1. Build effect items in a `Loader { active: colors.isLight }` with layers on from creation; toggling `layer.enabled` later stopped masking after a theme flip. Keep the plain item in the layout with transparent text and paint over it, so geometry is identical in both themes.
 2. Soften the mask edge on solid strokes and text (`maskThresholdMin` 0.5, `maskSpreadAtMin` 1.0); the default is a hard, jagged cut. A blurred shadow's cut-out (`CardShadow`) doesn't need it: measured, the straight edges are identical and the corners differ by at most 10/255. Do not force `layer.textureSize`.
 3. A shadowed MultiEffect keeps its creation-time geometry: toggle the shadow after every size change, and test any resizable effect item through a resize.
@@ -170,7 +157,7 @@ Spec: the "Panel icon" page in `devialet-desktop.figcraft` (`devialet-expert-rem
 
 **The number has a fixed reserved width whenever it is shown** (normal, muted): the wider of the floor and the ceiling as whole dB, plus the unit, so the panel's other items never move when the volume changes. They shift once when the number appears or goes, which is rare. Whole dB (`Math.round`) with a small "dB", left-aligned, faded to 40 % when muted. On a vertical panel it is always hidden, whatever the setting.
 
-**Settings:** `panelIconStyle` (`dial` / `level`, default `dial`) and `panelIconShowVolume` (default on), read directly by `CompactRepresentation.qml`, their only consumer. The settings page's segment glyphs and Preview instantiate the same `PanelGlyph` and `PanelVolumeNumber` the panel uses, so the two cannot drift; the Preview shows a fixed −22 dB, since the page makes no D-Bus calls.
+**Settings:** `panelIconStyle` (`dial` / `level`, default `dial`) and `panelIconShowVolume` (default on), read directly by `CompactRepresentation.qml`, their only consumer.
 
 ## 9. Phase 20 spike: what the real desktop does
 

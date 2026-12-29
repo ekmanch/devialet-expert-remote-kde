@@ -13,7 +13,7 @@
 #         from /usr/local/bin            the only step that needs root)
 #
 # Step 2 uses `systemctl --user disable --now` - WITH --now, deliberately
-# unlike the ConfigDialog's "Launch at login" toggle, which is plain
+# unlike the widget's "Launch at login" switch, which is plain
 # `disable` and leaves a running daemon running (Phase 13.0.4's
 # investigation confirmed that live). This script's whole point is to
 # actually stop the daemon, not just prevent its next autostart.
@@ -113,7 +113,7 @@ step_daemon_unit() {
     if [ "$enabled_state" != "not-found" ] && [ -n "$enabled_state" ]; then
         # The unit exists as far as systemd is concerned: stop it AND drop
         # its autostart in one go. --now is what makes this an uninstall
-        # rather than the ConfigDialog toggle's disable-only behaviour.
+        # rather than the "Launch at login" switch's disable-only behaviour.
         echo "uninstall: unit is ${enabled_state}, running systemctl --user disable --now ${UNIT_NAME}..."
         if ! systemctl --user disable --now "$UNIT_NAME"; then
             echo "uninstall: error: systemctl --user disable --now ${UNIT_NAME} failed - check: systemctl --user status ${UNIT_NAME}" >&2

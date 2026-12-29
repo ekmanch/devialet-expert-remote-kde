@@ -1,10 +1,8 @@
 // The one place that knows how installed sound themes are found, named
 // and resolved to the file devialet-chime plays, so the widget resolves a
-// pinned theme with the same code the settings dialog lists it with.
-// main.qml instantiates one for VolumeSettings.chimePinnedThemePath and
-// ConfigGeneral.qml its own. Per-file instantiation like Theme.qml, not
-// root-anchored: the data comes from disk, so the instances cannot
-// diverge.
+// pinned theme with the same code the settings list it with. main.qml
+// instantiates the one instance, for VolumeSettings.chimePinnedThemePath
+// and the settings view.
 //
 // Plain QtObject (no qmldir/singleton in this KPackage) holding its
 // P5Support.DataSource as an object-typed property, the way Theme.qml
@@ -47,7 +45,7 @@ QtObject {
         + "done; done | awk -F'\\t' '!seen[$1]++'"
 
     // The desktop's configured sound theme (kdeglobals [Sounds] Theme, the
-    // key devialet-chime's theme.rs reads), shown as the dialog's "System
+    // key devialet-chime's theme.rs reads), shown as the settings' "System
     // theme" value. Read via kreadconfig6, as no KConfig QML reader
     // exists. Empty output = key unset.
     readonly property string desktopThemeCommand:
@@ -86,8 +84,8 @@ QtObject {
         });
         root.themes = themes;
         // No "unknown pinned id -> first entry" correction: the pinned id
-        // is a persisted cfg_ value, and rewriting it on a scan would
-        // dirty Apply on open whenever the stored theme isn't installed.
+        // is the user's stored choice, which a scan must not change just
+        // because that theme isn't installed right now.
         // An unknown id shows as its raw id (nameFor) and resolves to ""
         // (pathFor), so Preview disables and maybeChime() skips with a
         // warning.
@@ -133,7 +131,7 @@ QtObject {
     }
 
     // Single-quote a path for the executable engine's `/bin/sh -c`. The
-    // one quoting helper for both the dialog's Preview and maybeChime()'s
+    // one quoting helper for both the settings' preview and maybeChime()'s
     // --file argument.
     function shellQuote(s) {
         return "'" + String(s).replace(/'/g, "'\\''") + "'";

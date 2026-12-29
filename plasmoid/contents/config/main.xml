@@ -2,9 +2,8 @@
 <!--
   The old storage of the settings. The widget reads them from
   contents/ui/SettingsStore.qml, which copies these values once, on its
-  first run (docs/DESIGN.md §4). Kept for one release for that copy; until
-  Phase 20.5.0 the settings window (contents/config/ConfigGeneral.qml) also
-  still writes here, and main.qml passes its changes on.
+  first run (docs/DESIGN.md §4). Kept for one release for that copy;
+  nothing writes here any more.
 
   "Launch at login" deliberately has no entry: its storage is systemd's
   own unit enablement, queried and changed by contents/ui/DaemonAutostart.qml.
@@ -17,8 +16,7 @@
   <group name="General">
     <!-- Colour theme for the flyout and the OSD toast: "system" (follow the
          desktop's light or dark scheme), "light", "dark", "glass" or
-         "frosted". Read by ThemeSettings.qml; the settings page itself
-         follows its window's scheme, not this (docs/DESIGN.md §6). -->
+         "frosted". Read by ThemeSettings.qml. -->
     <entry name="theme" type="String">
       <default>system</default>
     </entry>
@@ -51,8 +49,8 @@
     </entry>
 
     <!-- Volume limits. hard -10 and startup -40 are the settings mockup's
-         defaults. All three range over -96..0 dB, enforced by the page's
-         DbStepper, not here (kcfg <min>/<max> would only guard a
+         defaults. All three range over -96..0 dB, enforced by
+         SettingsStore.qml, not here (kcfg <min>/<max> would only guard a
          hand-edited config file).
 
          volumeFloorDb is UI-only (trims the slider's unused low end) and

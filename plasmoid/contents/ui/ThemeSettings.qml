@@ -5,8 +5,7 @@
 // Root-anchored in main.qml and forwarded (main.qml -> CompactRepresentation
 // -> FlyoutPopup -> FlyoutContent, and CompactRepresentation -> VolumeToast),
 // because the flyout and the OSD must never disagree about the theme
-// (docs/DESIGN.md §3). The settings page cannot reach main.qml's root and
-// resolves its own palette from the desktop's scheme (§6).
+// (docs/DESIGN.md §3).
 
 import QtQuick
 

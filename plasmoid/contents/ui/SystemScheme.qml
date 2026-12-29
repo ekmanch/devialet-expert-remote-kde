@@ -3,8 +3,7 @@
 // Source: the XDG settings portal's
 // `org.freedesktop.appearance color-scheme`, which xdg-desktop-portal-kde
 // computes from the application palette (kdeglobals) - 1 = prefer dark,
-// 2 = prefer light, 0 = no preference. One source for both the applet and
-// the settings page, reachable with no C++ through
+// 2 = prefer light, 0 = no preference. Reachable with no C++ through
 // org.kde.plasma.workspace.dbus (the same SessionBus.asyncCall /
 // SignalWatcher API PendingAmpState.qml already uses).
 //
@@ -16,8 +15,8 @@
 //   - 0, any other value, a D-Bus error, or no reply within `timeoutMs`
 //     (a Timer racing the reply - asyncCall has no timeout of its own) ->
 //     the fallback: the brightness of this item's Kirigami.Theme
-//     background (Plasma Style colours in the applet, the window's scheme
-//     in the settings page). A late 1/2 reply still wins.
+//     background (the Plasma Style's colours in the applet). A late 1/2
+//     reply still wins.
 //   - SettingChanged for exactly that namespace + key applies the same
 //     mapping live; 0 there also means "use the fallback".
 //   - The portal is D-Bus-activatable, so ReadOne starts it if needed; no
@@ -49,7 +48,7 @@ Item {
     property int timeoutMs: 2000
     property color fallbackColor: Kirigami.Theme.backgroundColor
     readonly property bool fallbackDark: Kirigami.ColorUtils.brightnessForColor(scheme.fallbackColor) === Kirigami.ColorUtils.Dark
-    // Label for the journal line ("applet", "config page").
+    // Label for the journal line ("applet").
     property string context: ""
 
     readonly property string portalService: "org.freedesktop.portal.Desktop"

@@ -36,7 +36,7 @@ QtObject {
     // chimePinnedTheme / chimeSoundFile) plus the pinned theme's resolved
     // file, all bound in main.qml. Paths are raw here; quoting for the
     // executable engine's /bin/sh -c happens once, in chimeFileArgument(),
-    // via SoundThemes.shellQuote (as ConfigGeneral's Preview does).
+    // via SoundThemes.shellQuote.
     required property string chimeSourceMode
     required property string chimePinnedTheme
     required property string chimeSoundFile

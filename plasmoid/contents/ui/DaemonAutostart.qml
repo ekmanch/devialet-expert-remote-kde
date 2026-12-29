@@ -2,7 +2,7 @@
 // state: `systemctl --user is-enabled` / `enable` / `disable` on
 // devialet-remote-daemon.service. systemd's enablement state is the
 // storage; there is no KConfig bool (docs/DESIGN.md §4).
-// ConfigGeneral.qml instantiates one per dialog open.
+// FlyoutContent.qml instantiates the one instance.
 //
 // Plain QtObject (no qmldir/singleton in this KPackage) holding its
 // P5Support.DataSource as an object-typed property, like SoundThemes.qml.
@@ -35,7 +35,7 @@ QtObject {
     readonly property string unitName: "devialet-remote-daemon.service"
 
     // Only a test driver overrides this (e.g. "/nonexistent/systemctl
-    // --user", for the failing-query path); ConfigGeneral.qml never does.
+    // --user", for the failing-query path).
     property string systemctl: "systemctl --user"
 
     // One of: "unknown" (never queried), "querying", "enabled",
@@ -56,7 +56,7 @@ QtObject {
     // Set when the last enable/disable exited non-zero, with its first
     // stderr line in writeDetail; both cleared by the next apply(). Kept
     // separate from `detail` on purpose: the re-query that follows a
-    // failed write overwrites `detail`, and the page still needs to say
+    // failed write overwrites `detail`, and the row still needs to say
     // "couldn't change it" next to the real, re-queried state.
     property bool lastWriteFailed: false
     property string writeDetail: ""

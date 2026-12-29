@@ -1,13 +1,12 @@
 // The volume number beside the panel glyph (docs/DESIGN.md §8; tray icon
 // mockup v8 `.dv-num` :102-104 and widget() :342-350): whole dB in the mono
 // font with a small "dB" at 0.7 em and 60 %. Only ever a number: while the
-// volume is not known PanelIcon hides it. Also the settings page's Preview
-// number.
+// volume is not known PanelIcon hides it.
 //
 // `reserveChars` > 0 fixes the width at that many digits plus the unit
 // (the mockup's RESERVE, :340), so nothing beside the number moves when
 // its length changes; the text is left-aligned inside it. 0 sizes to the
-// text (the Preview, which is right-aligned by its row instead).
+// text.
 
 pragma ComponentBehavior: Bound
 

@@ -2,8 +2,7 @@
 // "Geometry" :232-260 and the dial()/level()/dashed()/slash() builders
 // :285-332). Two styles on a 24-unit grid, five states, every stroke and
 // fill in the one `color` it is handed: Kirigami.Theme.textColor on the
-// panel, the page's text or label colour on the settings page, which
-// instantiates this same component for its segment glyphs and Preview.
+// panel.
 //
 //   style       "dial"  - 270 deg arc (r 8.5, stroke 2.2, round caps, gap at
 //                         the bottom) as a 28 % track, the same arc at
