@@ -47,13 +47,17 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **Post-boot volume hold.** The amp misreports its volume after a boot and drops volume commands sent too early (gotchas #8, #9), so once a boot confirms, the startup volume is sent 500 ms later and the display holds that value until a confirmed match after the send, or 1.5 s (`PendingAmpState.qml`). Every standby boot takes this path, not only the widget's own: a power click arms it at click time, a boot started elsewhere (phone app, IR remote, front panel) arms it on the daemon's `BootObserved` signal, which precedes the `On` push (`FlyoutContent.qml` `noteObservedBoot`). The widget's startup volume therefore applies to every boot it sees; a companion app sending its own startup volume a moment later changes nothing when the values agree and lands as a normal push when they don't. A mains cycle is not covered: the amp goes silent while still reporting On, so there is no edge to observe.
 
-**Controls are disabled unless the amp is On** (gotcha #10). Every input except power (slider, −/+, mute, source row, panel wheel, middle-click, the settings clamp) requires `powerState === "On"`; dimmed to 0.4 with last-known labels kept. Power stays live while Off and is disabled while Booting.
+**The flyout shows one of five states,** `FlyoutContent.ampState`: `none`, `offline`, `booting`, `standby`, `on`, checked in that order, except that a boot the widget knows about stays `booting` through the amp's silence.
+
+**Controls are disabled unless the amp is On** (gotcha #10). Every input except power (slider, −/+, mute, source row, panel wheel, middle-click, the settings clamp) requires `powerState === "On"`; in the flyout they also require the amp to be answering (`ampState === "on"`). They are dimmed as the design's Measurements say (0.48 buttons and source row, 0.46 the slider row) with last-known labels kept. Power stays live while Off and is disabled while Booting and with no amp chosen.
+
+**Not responding: power opens a choice instead of toggling.** The daemon keeps the last known power state of a silent amp, so a toggle would be a guess. The power button opens Power on / Power off, the choice is sent blind, and "Power on requested" stays under "Not responding" until the amp answers or another one is chosen (`powerRequest`). It does not read "Powering on…", because nothing says the amp heard it.
 
 **The hard volume limit is enforced in the protocol crate.** The volume constructor clamps to the configured hard limit itself (`hard_limit_db`), so no caller can bypass it; QML range limiting is a convenience, not the safety. The floor is UI-only and never reaches the wire. A limit change clamps the amp at once, in one command.
 
 **Every source switch sends the startup volume** (gotcha #5), so no casual gesture is bound to cycling sources.
 
-**Flyout overlay lists are plain `QtQuick.Controls.Popup`s, not ComboBox.** The amp list and source list are Popups we own, content in a synchronous `ColumnLayout` + `Repeater` so the height is known before `open()`. `FlyoutContent.qml` holds one bool per list, opens and closes them imperatively and keeps them mutually exclusive. Restyling a ComboBox's popup broke three times: its ListView gets its model only once visible and its height chases the delegates.
+**Flyout overlay lists are plain `QtQuick.Controls.Popup`s, not ComboBox.** The amp list, source list and power options are Popups we own, at a fixed place and size with fixed row heights, so nothing has to be measured before `open()`. `FlyoutContent.qml` holds one bool per list, opens and closes them imperatively and keeps them mutually exclusive. Restyling a ComboBox's popup broke three times: its ListView gets its model only once visible and its height chases the delegates.
 
 **The flyout is a `PlasmaCore.Dialog` with `NoBackground`.** It is the only popup class that drops the theme's frame and so allows real transparency; `AppletPopup` (`PlasmaWindow`) has no `NoBackground`. The Dialog deliberately leaves `appletInterface` unset, so it never writes `popupWidth` / `popupHeight` into the applet's config.
 
@@ -79,17 +83,29 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **Executable-engine command strings come from a small, fixed set.** The engine is shared by all of plasmashell, and every never-seen command string adds a key to every executable DataSource's property map and rebuilds its metaobject, a cost that grows until the shell restarts (a chime with a growing `--tick N` drove the UI thread to ~95 % CPU). Never put counters, timestamps or measured values in a command string: wrap counters at a measured bound (`--tick k`, k < 16), let the program fetch per-call data itself, or keep the value space small (one string per volume step). Count the distinct strings a new `connectSource()` call can produce and say so in a comment.
 
+**A flyout button is never `enabled: false` itself.** `FlyoutButton.qml` is an Item whose inner button is disabled while the icon and label sit outside it, so our own dimming is the only one. That inner button lies above the icon and label, with only the fill below them: Qt's text items take the hover even without a link, and a button under them stopped looking hovered wherever there was text. Anything that takes the mouse goes above the text it covers. A dimmed group whose parts overlap (the slider's fill and thumb) needs `layer.enabled` as well, or one shows through the other.
+
+**One highlighted row per list, moved by pointer and keyboard alike** (`ListCursor.qml`): filled under the pointer, a 2 px ring under the keyboard. The first pointer position seen after opening is ignored, or a list opened by keyboard under a resting pointer loses its ring. Closing a list hands the focus back to its button.
+
+**The lists have their own scroll bar** (`ThinScrollBar.qml`): an attached Controls `ScrollBar` sets its own position and size and cannot be placed as the design has it.
+
+**Flyout text is placed by its line box, on half pixels** (`FlyoutLabel.qml`), as the design tool does. Centring by the font's own height put 12 px text one device pixel too high.
+
 ## 6. Themes
 
 Follow system / Light / Dark / Glass / Frosted (kcfg `theme`, default `system`; Follow system picks Light or Dark only, an unknown value paints Dark). Design record of the first light theme: `docs/context-on-light-theme-arc-phase-17.md`.
 
-**The flyout has its own four palettes** (Phase 20.1.0). `FlyoutPalette.qml` is the token type, `FlyoutPaletteLight/Dark/Glass/Frosted.qml` assign the values of the design's Foundations page, token for token. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°.
+**The flyout has its own four palettes** (Phase 20.1.0). `FlyoutPalette.qml` is the token type, `FlyoutPaletteLight/Dark/Glass/Frosted.qml` assign the values of the design's Foundations page, token for token. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°. The flyout is a fixed 320 × 243 with every position fixed, so nothing moves with the digits, the state or Mute/Unmute.
+
+**The amplifier list and the source list fill the flyout on the theme's own background** in all four themes, decided after trying opaque ones on the desktop (2026-12-29). They paint nothing behind their rows; `FlyoutContent.qml` hides what they cover instead: the amplifier list everything below the header, the source list everything above the divider. The Source row stays and closes its list again.
+
+**Only menus are opaque,** with a shadow and no outline (`OverlayCardBackground.qml`): the power options, and the lists inside settings (20.4.0). The settings view itself, including its Restore defaults confirmation, uses the theme's own background. A hovered name is painted at 85 % in menus and at full strength in the two lists that fill the flyout.
 
 **The OSD keeps its own look** through `ColorPalette.qml`, `DarkPalette.qml` and `LightPalette.qml`: light on Light, dark on the other three. The settings window uses the same three files until Phase 20.5.0 removes it. The rules below about `ColorPalette` and the gold effects are about these two only.
 
 **Fonts are bundled as one file per weight, never as a variable font.** From Google's variable files Qt 6.12 ignored `font.weight` and painted every weight at the thinnest one (only `font.variableAxes` moved it), so any label that forgot the axis would look wrong. **Test fonts with the user's own ones hidden** (a `FONTCONFIG_FILE` that lists only `/usr/share/fonts`, plus an empty `XDG_CONFIG_HOME`): an installed Figtree covers up a broken bundle.
 
-**Icons in the flyout are Lucide files** painted by `LucideIcon.qml`, which turns off Kirigami's rounding to standard icon sizes (17 px would become 16).
+**Icons in the flyout are Lucide files, never painted with `Kirigami.Icon`.** Inside plasmashell it looks a file's base name up in the user's icon theme first, even for a full file URL: with Tela our `settings.svg` became Tela's smaller, filled gear, and with a test theme that has all our names every icon was replaced. It does not happen in a standalone QML window, so check it in a real plasmashell. `LucideIcon.qml` uses `IconImage` (`QtQuick.Controls.impl`, a module Qt does not promise to keep) with only `source` set, which paints exactly that file; its `name` would search the theme. It also snaps the icon to whole device pixels, because the design centres many icons on half pixels.
 
 **Palettes.** `Theme.qml` holds no colours: fonts, sizes, radii and the volume icon map only. Every colour is a typed `required` token in `ColorPalette.qml`; `DarkPalette.qml` and `LightPalette.qml` only assign values; consumers declare `required property ColorPalette colors`. A new colour is a new token in all three files, with the dark value equal to what dark painted before. Branch on `colors.isLight` only where the themes need a different mechanism (a gradient or effect against a flat fill), never to choose between two colours.
 

@@ -1,7 +1,10 @@
 // The flyout content root, hosted in FlyoutPopup.qml's mainItem. Holds
-// the flyout's amp state and command surface and lays out the rows:
-// AmpHeader, VolumeBlock, ActionRow, SourceSelector, Footer, plus the
-// two overlay Popups (AmpListOverlay, SourceListOverlay).
+// the flyout's amp state and command surface and places the parts:
+// AmpHeader, VolumeReadout, MuteButton, VolumeBlock, SourceSelector, plus
+// the three overlay Popups (AmpListOverlay, SourceListOverlay, PowerMenu).
+//
+// The flyout is 320 x 243 in every state and every part has a fixed place in
+// it (docs/DESIGN.md §3).
 //
 // State ownership:
 // - Volume and mute are not mirrored here: they are read from
@@ -23,7 +26,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.kde.plasma.workspace.dbus as Dbus
 import org.kde.plasma.plasma5support as P5Support
@@ -47,7 +50,7 @@ Item {
     readonly property FlyoutPalette colors: root.themeSettings.flyoutPalette
 
     implicitWidth: theme.panelWidth
-    implicitHeight: mainColumn.implicitHeight
+    implicitHeight: theme.panelHeight
 
     // ---- amp state (header subset) ----
     property bool online: false
@@ -57,6 +60,39 @@ Item {
     property string powerState: "Off"
     property var knownAmps: []
     property string selectedAmpIp: ""
+
+    // What the flyout shows, the one place that decides it:
+    //   none     no amp chosen
+    //   offline  chosen, but nothing heard from it for 8 s ("Not responding").
+    //            The daemon keeps reporting the last-known power, volume and
+    //            source then; none of it is shown as current or acted on.
+    //   booting  a power-on is running. Before offline: a boot we know of
+    //            keeps "Powering on…" even if the amp goes quiet during it.
+    //            After offline when the power-on was a blind one (powerRequest):
+    //            nothing says the amp heard it.
+    //   standby, on
+    readonly property string ampState: {
+        if (root.ampIp === "") return "none";
+        if (root.powerState === "Booting" && (root.online || root.powerRequest === "")) return "booting";
+        if (!root.online) return "offline";
+        return root.powerState === "On" ? "on" : "standby";
+    }
+
+    // The command sent from the power options to an amp that does not respond:
+    // "" | "on" | "off". Shown under "Not responding" until the amp answers or
+    // another one is chosen.
+    property string powerRequest: ""
+    onOnlineChanged: if (root.online) root.powerRequest = "";
+    onAmpIpChanged: root.powerRequest = ""
+
+    // The menus belong to one state each and close when it ends.
+    onAmpStateChanged: {
+        if (root.ampState !== "on") root.sourceListOpen = false;
+        if (root.ampState !== "offline") root.powerMenuOpen = false;
+    }
+
+    // Plasma's own switch for animations, and none while nobody looks.
+    readonly property bool animate: root.popupVisible && Kirigami.Units.longDuration > 0
 
     // ---- source state ----
     // ActiveSourceName/ActiveSourceIndex are scalars (`s`, `y`) and are
@@ -123,10 +159,10 @@ Item {
     // already validated against the overlay's own model (its onClicked),
     // so no bounds check here.
     function selectSource(index, name) {
-        // Power gate (gotcha #10): the row is already inert unless "On"
-        // (SourceSelector.interactive); repeated for the overlay's own
+        // Power gate (gotcha #10): the row is already inert unless the amp
+        // is on (SourceSelector.interactive); repeated for the overlay's own
         // click path.
-        if (root.ampIp === "" || root.powerState !== "On") return;
+        if (root.ampState !== "on") return;
         root.activeSourceIndex = index;
         root.activeSourceName = name;
         root.lastSourceChangeAtMs = root.now();
@@ -223,9 +259,9 @@ Item {
     // call, so a rapid second step reads the value this call just set.
     function stepVolume(direction) {
         // Power gate (gotcha #10): VolumeBlock already disables its inputs
-        // unless "On" (its `interactive`); this repeats the check for
-        // autoRepeat ticks already queued when the state flips.
-        if (root.ampIp === "" || root.powerState !== "On") return;
+        // unless the amp is on (its `interactive`); this repeats the check
+        // for autoRepeat ticks already queued when the state flips.
+        if (root.ampState !== "on") return;
         const clamped = root.volumeSettings.stepped(root.pendingAmpState.volumeDb, direction);
         // A volume change from any input (panel scroll, the flyout's
         // +/- buttons or slider) unmutes for real, matching KDE's Audio
@@ -247,7 +283,7 @@ Item {
     // from/to, but still goes through the shared clamp() so no sent value
     // depends on the Slider's bounds being right.
     function releaseVolume(value) {
-        if (root.ampIp === "" || root.powerState !== "On") return;
+        if (root.ampState !== "on") return;
         const clamped = root.volumeSettings.clamp(value);
         // Same unmute-on-volume-change as stepVolume().
         if (root.pendingAmpState.muted) {
@@ -261,15 +297,15 @@ Item {
     // Mirrors CompactRepresentation.qml's toggleMute(): reads
     // pendingAmpState.muted directly, no local mirror, no guard.
     function toggleMute() {
-        // Power gate (gotcha #10), see ActionRow.muteInteractive.
-        if (root.ampIp === "" || root.powerState !== "On") return;
+        // Power gate (gotcha #10), see MuteButton.available.
+        if (root.ampState !== "on") return;
         const newMuted = !root.pendingAmpState.muted;
         root.runCtl("mute " + (newMuted ? "on" : "off"));
         root.pendingAmpState.notifyMute(newMuted);
     }
 
     // Tells the daemon a power-on boot is starting, so it tracks
-    // BOOT_TIMEOUT. togglePower() calls it right before runCtl("power on")
+    // BOOT_TIMEOUT. sendPower() calls it right before runCtl("power on")
     // in the same handler, both fire-and-forget, so the power-on command
     // never goes out before the daemon knows a boot is in progress.
     function beginPowerOnBoot() {
@@ -292,11 +328,28 @@ Item {
         );
     }
 
+    // The power button: a toggle while the amp's power is known, else it
+    // opens the power options.
+    function pressPower(keyboard) {
+        if (root.ampState === "offline") {
+            root.toggleOverlay("powerMenuOpen", keyboard);
+        } else if (root.ampState === "standby" || root.ampState === "on") {
+            root.sendPower(root.ampState === "standby");
+        }
+    }
+
+    // From the power options. powerRequest first, so that "Booting" below
+    // does not show as "Powering on…".
+    function requestPower(on) {
+        root.powerMenuOpen = false;
+        if (root.ampState !== "offline") return;
+        root.powerRequest = on ? "on" : "off";
+        root.sendPower(on);
+    }
+
     // Optimistic set on both power/powerState, stamped so the guard in
     // onPropertiesChanged holds them through the 400 ms window.
-    function togglePower() {
-        if (root.ampIp === "" || root.powerState === "Booting") return;
-        const newPower = !root.power;
+    function sendPower(newPower) {
         root.power = newPower;
         root.powerState = newPower ? "Booting" : "Off";
         root.lastPowerChangeAtMs = root.now();
@@ -322,7 +375,7 @@ Item {
 
     // ---- startup volume after a boot ----
     // Two ways in, one path out. A widget-initiated power-on arms this at
-    // click time (togglePower()). A boot started elsewhere - a phone app,
+    // click time (sendPower()). A boot started elsewhere - a phone app,
     // the IR remote, the front panel - is reported by the daemon's
     // BootObserved(ip) signal, the off -> on edge in that amp's own status
     // stream (interface.rs ingest_status), and arms it in
@@ -392,9 +445,6 @@ Item {
     }
 
     onPowerStateChanged: {
-        // A source list left open when the amp goes off/booting closes;
-        // its row is no longer interactive.
-        if (root.powerState !== "On") root.sourceListOpen = false;
         if (root.pendingStartupVolumeIp === "") return;
         if (root.powerState === "On") {
             if (root.ampIp !== root.pendingStartupVolumeIp) {
@@ -520,6 +570,23 @@ Item {
     // loop.
     property bool ampListOpen: false
     property bool sourceListOpen: false
+    property bool powerMenuOpen: false
+    // Whether the next overlay to open was asked for with the keyboard: it
+    // then starts with the focus ring, and returns the focus when it closes.
+    property bool openedByKeyboard: false
+
+    function toggleOverlay(flag, keyboard) {
+        root.openedByKeyboard = keyboard;
+        root[flag] = !root[flag];
+        root.openedByKeyboard = false;
+    }
+
+    // Focus goes back to the control that opened the list, but only if the
+    // keyboard was in use: after a click elsewhere it belongs there.
+    function overlayClosed(cursor, opener) {
+        if (cursor.keyboard && root.popupVisible) opener.focusFromKeyboard();
+    }
+
     // Harness-only: a UiState key pinning the theme for a
     // capture (any theme value; "" = follow the setting). Pushed into
     // ThemeSettings.harnessOverride; the harness sends "" on teardown.
@@ -529,13 +596,14 @@ Item {
         root.themeSettings.harnessOverride = root.themeOverride;
     }
 
-    // Reset both lists when the flyout hides, so neither is already
-    // expanded on the next open (a QtQuick Popup does not reset on window
-    // hide on its own).
+    // Reset the lists when the flyout hides, so none is already expanded on
+    // the next open (a QtQuick Popup does not reset on window hide on its
+    // own).
     onPopupVisibleChanged: {
         if (!root.popupVisible) {
             root.ampListOpen = false;
             root.sourceListOpen = false;
+            root.powerMenuOpen = false;
         }
     }
 
@@ -543,18 +611,20 @@ Item {
     // an already-closed Popup is a no-op emitting nothing, so the
     // re-entrant path (overlay dismiss -> onClosed sets false -> here
     // calls close()) terminates safely. Mutual exclusion (opening one
-    // closes the other, as in the mockup)
-    // is enforced here explicitly rather than left to the two Popups'
-    // press-outside close policies happening to fire: clearing the other
-    // flag when it's already false emits nothing, so no ping-pong.
-    onAmpListOpenChanged: {
-        if (root.ampListOpen) root.sourceListOpen = false;
-        root.ampListOpen ? ampListOverlay.open() : ampListOverlay.close();
+    // closes the others) is enforced here explicitly rather than left to the
+    // Popups' press-outside close policies happening to fire: clearing a
+    // flag that is already false emits nothing, so no ping-pong.
+    function driveOverlay(open, overlay, others) {
+        if (!open) {
+            overlay.close();
+            return;
+        }
+        for (const flag of others) root[flag] = false;
+        overlay.show(root.openedByKeyboard);
     }
-    onSourceListOpenChanged: {
-        if (root.sourceListOpen) root.ampListOpen = false;
-        root.sourceListOpen ? sourceListOverlay.open() : sourceListOverlay.close();
-    }
+    onAmpListOpenChanged: root.driveOverlay(root.ampListOpen, ampListOverlay, ["sourceListOpen", "powerMenuOpen"])
+    onSourceListOpenChanged: root.driveOverlay(root.sourceListOpen, sourceListOverlay, ["ampListOpen", "powerMenuOpen"])
+    onPowerMenuOpenChanged: root.driveOverlay(root.powerMenuOpen, powerMenu, ["ampListOpen", "sourceListOpen"])
 
     function unwrap(prop, fallback) {
         if (prop === undefined || prop === null) return fallback;
@@ -633,8 +703,7 @@ Item {
     }
 
     readonly property string ampDisplayName: root.deviceName !== "" ? root.deviceName : "Devialet"
-    readonly property string headerName: root.ampIp === "" ? "No Amplifier" : root.ampDisplayName
-    readonly property string headerSub: root.ampIp === "" ? "Tap to connect" : (root.powerState === "Booting" ? "Booting…" : (root.ampIp + " · " + (root.online ? "Connected" : "Not responding")))
+    readonly property string headerName: root.ampIp === "" ? "Choose amplifier" : root.ampDisplayName
 
     Dbus.Properties {
         id: ampProps
@@ -667,7 +736,7 @@ Item {
             if ("Online" in changed) root.online = root.unwrap(changed.Online, root.online);
             if ("DeviceName" in changed) root.deviceName = root.unwrap(changed.DeviceName, root.deviceName);
             if ("AmpIp" in changed) root.ampIp = root.unwrap(changed.AmpIp, root.ampIp);
-            // Guard against the late broadcast after togglePower()'s
+            // Guard against the late broadcast after sendPower()'s
             // optimistic write (see header). One click drives both, so
             // both share lastPowerChangeAtMs.
             if ("Power" in changed) {
@@ -694,162 +763,158 @@ Item {
         }
     }
 
-    // ---- background tint: the flyout's entire visible surface ----
+    // ---- background: the flyout's entire visible surface ----
     // The host Dialog has NoBackground, so there is no frame and mainItem
     // is the whole window: fill it edge to edge. A negative margin would
     // only push the rounded corners outside the window and clip them
     // square.
     //
-    // Radius: the mockup's `.flyout{border-radius:16px}` (theme.radiusLg;
-    // docs/DESIGN.md §7). AmpHeader's hover fill rounds its top corners to
-    // the same radius so it can't paint square corners over these.
-    //
     // Glass and Frosted carry their opacity in the palette's own fill colour.
+    // The amplifier and the source list are drawn straight on it too, so
+    // everything they cover is hidden while they are open.
     FlyoutSurface {
         anchors.fill: parent
         colors: root.colors
         radius: root.theme.radiusLg
     }
 
-    ColumnLayout {
-        id: mainColumn
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        spacing: 0
+    AmpHeader {
+        id: ampHeader
+        visible: !root.sourceListOpen
+        theme: root.theme
+        colors: root.colors
+        ampState: root.ampState
+        headerName: root.headerName
+        listOpen: root.ampListOpen
+        powerMenuOpen: root.powerMenuOpen
+        animate: root.animate
+        onToggleRequested: root.toggleOverlay("ampListOpen", ampHeader.deviceItem.visualFocus)
+        onSettingsRequested: Plasmoid.internalAction("configure")?.trigger()
+        onPowerRequested: root.pressPower(ampHeader.powerItem.visualFocus)
+    }
 
-        AmpHeader {
-            id: ampHeader
+    // Everything the amplifier list covers.
+    Item {
+        id: controls
+        objectName: "flyoutControls"
+        anchors.fill: parent
+        visible: !root.ampListOpen
+
+        // What the source list covers besides the header.
+        readonly property bool volumeShown: !root.sourceListOpen
+
+        VolumeReadout {
+            id: volumeReadout
+            visible: controls.volumeShown
+            x: 0
+            y: 63
             theme: root.theme
             colors: root.colors
-            ampIp: root.ampIp
-            headerName: root.headerName
-            headerSub: root.headerSub
-            online: root.online
-            power: root.power
-            powerState: root.powerState
-            listOpen: root.ampListOpen
-            onToggleRequested: root.ampListOpen = !root.ampListOpen
+            ampState: root.ampState
+            volumeDb: volumeBlock.liveVolumeDb
+            powerRequest: root.powerRequest
+            animate: root.animate
+        }
+
+        MuteButton {
+            id: muteButton
+            visible: controls.volumeShown
+            x: 212
+            y: 71
+            theme: root.theme
+            colors: root.colors
+            available: root.ampState === "on"
+            muted: root.pendingAmpState.muted
+            onClicked: root.toggleMute()
         }
 
         VolumeBlock {
             id: volumeBlock
+            visible: controls.volumeShown
+            x: 16
+            y: 125
             theme: root.theme
             colors: root.colors
-            ampIp: root.ampIp
-            volumeDb: root.pendingAmpState.volumeDb
+            volumeDb: root.ampIp !== "" ? root.pendingAmpState.volumeDb : undefined
             volumeSettings: root.volumeSettings
-            activeSourceName: root.activeSourceName
-            // Same guarded mirror that arms the boot hold (see
+            // Same guarded PowerState mirror that arms the boot hold (see
             // onPowerStateChanged above) - slider and hold flip together.
-            powerState: root.powerState
+            interactive: root.ampState === "on"
+            hasReading: root.ampState !== "none" && root.ampState !== "offline"
+                && root.pendingAmpState.volumeDb !== undefined
             onStepRequested: direction => root.stepVolume(direction)
             onSliderReleased: value => root.releaseVolume(value)
         }
 
-        ActionRow {
-            id: actionRow
-            theme: root.theme
-            colors: root.colors
-            ampIp: root.ampIp
-            muted: root.pendingAmpState.muted
-            power: root.power
-            powerState: root.powerState
-            onMuteToggleRequested: root.toggleMute()
-            onPowerToggleRequested: root.togglePower()
-        }
-
-        SourceSelector {
-            id: sourceSelector
-            theme: root.theme
-            colors: root.colors
-            ampIp: root.ampIp
-            sources: root.sources
-            activeSourceIndex: root.activeSourceIndex
-            activeSourceName: root.activeSourceName
-            powerState: root.powerState
-            listOpen: root.sourceListOpen
-            onToggleRequested: root.sourceListOpen = !root.sourceListOpen
-        }
-
-        // Plain section divider between the source selector and the
-        // footer; lives in mainColumn, owned by neither component.
         Rectangle {
-            objectName: "sourceFooterDivider"
-            Layout.fillWidth: true
+            objectName: "sourceDivider"
+            x: 16
+            y: 182
+            width: 288
             height: 1
             color: root.colors.divider
         }
 
-        Footer {
-            id: footer
+        SourceSelector {
+            id: sourceSelector
+            x: 8
+            y: 193
             theme: root.theme
             colors: root.colors
-            ampIp: root.ampIp
-            online: root.online
+            ampState: root.ampState
+            sources: root.sources
+            activeSourceIndex: root.activeSourceIndex
+            activeSourceName: root.activeSourceName
+            listOpen: root.sourceListOpen
+            onClicked: root.toggleOverlay("sourceListOpen", sourceSelector.visualFocus)
         }
     }
 
-    // Amp list overlay - parented to the header so it anchors flush beneath
-    // it (Popup positions relative to `parent`), content reparented into
-    // the flyout window's Overlay (no new window). Owner never binds its
-    // `visible`; drives open()/close() via onAmpListOpenChanged above and
-    // listens to `closed`.
+    // The overlays: each a Popup parented to the control that opens it (a
+    // press there toggles instead of closing and reopening), its content
+    // reparented into the flyout window's Overlay (no new window). The owner
+    // never binds their `visible`; it drives show()/close() through the flags
+    // above and listens to `closed`.
     AmpListOverlay {
         id: ampListOverlay
-        parent: ampHeader
+        parent: ampHeader.deviceItem
         theme: root.theme
         colors: root.colors
         knownAmps: root.knownAmps
         ampIp: root.ampIp
-        onClosed: root.ampListOpen = false
+        onClosed: {
+            root.ampListOpen = false;
+            root.overlayClosed(ampListOverlay.cursor, ampHeader.deviceItem);
+        }
         onAmpChosen: ip => root.selectAmpByIp(ip)
     }
 
-    // Source list overlay - parented to SourceSelector's row so it opens
-    // upward from it (Popup positions relative to `parent`); same
-    // owner-driven contract as AmpListOverlay above.
     SourceListOverlay {
         id: sourceListOverlay
-        parent: sourceSelector.rowItem
+        parent: sourceSelector
         theme: root.theme
         colors: root.colors
         enabledSources: sourceSelector.enabledSources
         activeSourceIndex: root.activeSourceIndex
-        onClosed: root.sourceListOpen = false
+        onClosed: {
+            root.sourceListOpen = false;
+            root.overlayClosed(sourceListOverlay.cursor, sourceSelector);
+        }
         onSourceChosen: (index, name) => {
             root.sourceListOpen = false;
             root.selectSource(index, name);
         }
     }
 
-    // ---- settings trigger (opens Plasma's configure dialog) ----
-    Rectangle {
-        id: settingsTrigger
-        objectName: "settingsTrigger"
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.margins: 10
-        width: 24
-        height: 24
-        radius: root.theme.radiusSm
-        color: settingsTriggerArea.containsMouse ? root.colors.menuHover : "transparent"
-        z: 10
-
-        LucideIcon {
-            anchors.centerIn: parent
-            glyph: "settings"
-            size: 15
-            color: root.colors.secondary
+    PowerMenu {
+        id: powerMenu
+        parent: ampHeader.powerItem
+        theme: root.theme
+        colors: root.colors
+        onClosed: {
+            root.powerMenuOpen = false;
+            root.overlayClosed(powerMenu.cursor, ampHeader.powerItem);
         }
-
-        MouseArea {
-            id: settingsTriggerArea
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: {
-                Plasmoid.internalAction("configure")?.trigger()
-            }
-        }
+        onPowerChosen: on => root.requestPower(on)
     }
 }

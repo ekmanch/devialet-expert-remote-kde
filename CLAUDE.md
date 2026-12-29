@@ -100,9 +100,11 @@ Mode/Bass/Treble (UDP bytes not reverse-engineered).
     `tst_SystemScheme.qml` drives it to cover every branch of the
     Follow-system reader.
   - Notable guards: `tst_PendingAmpState.qml` (the post-boot hold must not
-    release on a VolumeRaw match before the send), `tst_SourceListOverlay.qml`
-    (selected-row visibility, row width, six sources without a scrollbar,
-    a longer list capped and scrolling).
+    release on a VolumeRaw match before the send), `tst_Flyout.qml` (the
+    five amp states, fixed positions, Not responding's power options,
+    keyboard and Escape), `tst_SourceListOverlay.qml` (selected-row
+    visibility, six sources without a scrollbar, a longer list capped and
+    scrolling).
   - Geometry assertions only: offscreen renders effects blank
     (`docs/DESIGN.md` §6, capture rule).
 - Flyout harness: `tools/flyout-harness/harness.py` (Wayland, `spectacle`

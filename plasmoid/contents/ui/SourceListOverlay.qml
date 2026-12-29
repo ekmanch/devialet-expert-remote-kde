@@ -1,24 +1,23 @@
-// The source picker list: a floating card that opens UPWARD over the
-// volume/action rows from the source row in SourceSelector.qml (mockup v2
-// `#sourceList`, `.source-list.overlay-popup{top:auto; bottom:72px;
-// max-height:252px}`, `.source-option`).
+// The source list. It fills the flyout above the source row
+// (SourceSelector.qml), on the theme's own background: FlyoutContent hides
+// what it covers while it is open, so this Popup paints no background of its
+// own. The row stays in place under it and closes it again.
 //
-// Same shape as AmpListOverlay.qml: a QtQuick.Controls Popup, content a
-// synchronous ColumnLayout + Repeater inside a ScrollView, height computed
-// from the column's implicit height before open(). Not a ComboBox popup -
-// see docs/DESIGN.md §3. No wheel handler on purpose: every source switch
-// sends the startup volume (known-gotchas #5).
+// Six sources are visible, more scroll.
 //
-// Inputs `theme`, `enabledSources` (already filtered by SourceSelector)
-// and `activeSourceIndex`; outputs the Popup's own `closed` signal and
-// `sourceChosen(index, name)`. The owner (FlyoutContent) parents this
-// Popup to SourceSelector's row item, drives open()/close() off its own
-// `sourceListOpen` state and never binds `visible`.
+// Not a ComboBox popup - see docs/DESIGN.md §3. No wheel handler on purpose:
+// every source switch sends the startup volume (known-gotchas #5).
+//
+// Inputs "enabledSources" (already filtered by SourceSelector) and
+// "activeSourceIndex"; outputs the Popup's own closed signal and
+// sourceChosen(index, name). The owner (FlyoutContent) parents this Popup to
+// the source row, drives show()/close() off its own sourceListOpen state and
+// never binds "visible" (a closePolicy dismissal calls close() imperatively
+// and would break such a binding).
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Controls
 
 Popup {
@@ -34,108 +33,92 @@ Popup {
 
     signal sourceChosen(int index, string name)
 
-    // Parent is the source row, which already sits inside SourceSelector's
-    // 16px side margins - so x:0/full parent width IS the mockup's
-    // `.overlay-popup{left:16px; right:16px}` inset, no extra math.
-    x: 0
-    width: parent ? parent.width : 0
+    readonly property int rowHeight: 28
 
-    // Opens upward, its bottom edge over the row's top part. The mockup
-    // pins the card `bottom:66px` above the flyout's bottom and caps it at
-    // 264 px so six sources fit without a scrollbar (flyout mockup v22
-    // :446); six need 244 (6 x 36 + 5 x 4 + 2 x 4). Measured on the live
-    // flyout: the row's top is 99 px above the flyout's bottom (y 231 of
-    // 330), so the card covers the row's top 33 px.
-    readonly property int rowOverlap: 33
-    y: -overlay.height + overlay.rowOverlap
-
-    // `.source-option{margin:4px}` - CSS vertical margins collapse between
-    // siblings, so rows are 4px apart and 4px in from the card edge.
-    padding: 4
-    readonly property int rowSpacing: 4
-    readonly property int maxListHeight: 264
-
-    // The row's top edge in window coordinates, as a LIVE binding (QML
-    // tracks every `y`/`parent` read in the loop - same technique as
-    // FlyoutPopup.qml's panelSpan.iconOrigin; Item.mapToItem() would
-    // give the same number once but never re-evaluate). A plain Popup
-    // has no fit-inside-window logic of its own, so the card is capped to
-    // the space actually above the row.
-    readonly property real rowTopInWindow: {
-        let y = 0;
-        for (let i = overlay.parent; i; i = i.parent) {
-            y += i.y;
-        }
-        return y;
-    }
-    readonly property real spaceAbove: overlay.rowTopInWindow + overlay.rowOverlap - 8
-
-    height: Math.max(
-        2 * overlay.padding + 36,
-        Math.min(listColumn.implicitHeight + 2 * overlay.padding,
-                 overlay.maxListHeight,
-                 overlay.spaceAbove))
+    // From the source row (8, 193) to 0, 0 in the flyout, down to the divider.
+    x: -8
+    y: -193
+    width: overlay.theme.panelWidth
+    height: 182
+    padding: 0
 
     modal: false
     dim: false
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
-    background: OverlayCardBackground { theme: overlay.theme; colors: overlay.colors }
+    // What it covers disappears at once, so the list appears at once.
+    enter: null
+    exit: null
+    background: null
 
-    // When the list is taller than the card, it scrolls. On open, scroll
-    // just far enough that the selected source is fully visible (a Popup
-    // does not do this itself), and leave the list at the top when it
-    // already is.
-    onOpened: overlay.revealCurrent()
-
-    function revealCurrent() {
-        const flick = scrollView.contentItem as Flickable;
-        let row = null;
+    readonly property int chosenRow: {
         for (let i = 0; i < overlay.enabledSources.length; ++i) {
-            if (overlay.enabledSources[i].index === overlay.activeSourceIndex) {
-                row = rowRepeater.itemAt(i);
-                break;
-            }
+            if (overlay.enabledSources[i].index === overlay.activeSourceIndex) return i;
         }
-        if (!flick || !row) return;
-        const maxY = Math.max(0, flick.contentHeight - flick.height);
-        const wanted = Math.max(0, row.y + row.height - flick.height);
-        flick.contentY = Math.min(wanted, maxY);
+        return -1;
     }
 
-    contentItem: ScrollView {
-        id: scrollView
-        clip: true
-        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+    readonly property ListCursor cursor: ListCursor {
+        count: overlay.enabledSources.length
+        onActivated: index => overlay.choose(index)
+        onKeyboardMoved: index => overlay.reveal(index)
+    }
 
-        ColumnLayout {
-            id: listColumn
-            // The ScrollView's own availableWidth, not the Popup's. Under
-            // the desktop style the vertical ScrollBar reserves 21 px
-            // (rightPadding) once the list scrolls; with the Popup's width
-            // the bar would cover the rows' right edge and the tick.
-            width: scrollView.availableWidth
-            spacing: overlay.rowSpacing
+    // Opens with the chosen source highlighted and in view.
+    function show(keyboard) {
+        overlay.cursor.reset(overlay.chosenRow, keyboard);
+        flick.contentY = 0;
+        overlay.open();
+        overlay.reveal(overlay.chosenRow);
+    }
 
-            // Unreachable through the row (SourceSelector disables it when
-            // there are no enabled sources) but kept so a programmatic
-            // open never shows a bare card.
-            Label {
-                objectName: "sourceListEmpty"
-                visible: overlay.enabledSources.length === 0
-                Layout.fillWidth: true
-                Layout.margins: 12
-                horizontalAlignment: Text.AlignHCenter
-                text: "No sources"
-                font.family: overlay.theme.fontUi
-                font.weight: Font.Normal
-                font.pixelSize: 11
-                color: overlay.colors.secondary
-            }
+    // Scrolls just far enough that the row is fully visible.
+    function reveal(row) {
+        if (row < 0) return;
+        const top = row * overlay.rowHeight;
+        const lowest = Math.max(0, flick.contentHeight - flick.height);
+        flick.contentY = Math.min(lowest, Math.max(top + overlay.rowHeight - flick.height, Math.min(flick.contentY, top)));
+    }
+
+    // Bounds-checked against the model this component owns.
+    function choose(row) {
+        if (row < 0 || row >= overlay.enabledSources.length) return;
+        const chosen = overlay.enabledSources[row];
+        overlay.sourceChosen(chosen.index, chosen.name);
+    }
+
+    contentItem: FocusScope {
+        focus: true
+        Keys.onPressed: event => overlay.cursor.handleKey(event)
+
+        // Unreachable through the row (disabled without enabled sources) but
+        // kept so a programmatic open never shows a bare flyout.
+        FlyoutLabel {
+            objectName: "sourceListEmpty"
+            visible: overlay.enabledSources.length === 0
+            theme: overlay.theme
+            boxY: 83
+            boxHeight: 18
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: "No sources"
+            font.pixelSize: 14
+            color: overlay.colors.secondary
+        }
+
+        Flickable {
+            id: flick
+            objectName: "sourceListFlick"
+            y: 8
+            width: parent.width
+            height: 6 * overlay.rowHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: overlay.enabledSources.length * overlay.rowHeight
 
             Repeater {
-                id: rowRepeater
                 model: overlay.enabledSources
 
                 delegate: Rectangle {
@@ -143,62 +126,79 @@ Popup {
                     required property var modelData
                     required property int index
                     objectName: "sourceOption:" + modelData.index
-                    readonly property bool isCurrent: modelData.index === overlay.activeSourceIndex
 
-                    Layout.fillWidth: true
-                    // Pinned (docs/DESIGN.md §5): AlignVCenter children in a
-                    // fixed row height, so nothing moves with the selection.
-                    implicitHeight: 36
-                    radius: overlay.theme.radiusOverlayRow
-                    color: sourceOptionArea.containsMouse ? overlay.colors.menuHover : "transparent"
+                    x: 8
+                    y: sourceOption.index * overlay.rowHeight
+                    width: 304
+                    height: overlay.rowHeight
+                    radius: overlay.theme.radiusControl
+                    color: overlay.cursor.filled(sourceOption.index) ? overlay.colors.menuHover : "transparent"
 
-                    RowLayout {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 9
-
-                        Label {
-                            objectName: "sourceOptionName:" + sourceOption.modelData.index
-                            Layout.alignment: Qt.AlignVCenter
-                            Layout.fillWidth: true
-                            text: sourceOption.modelData.name
-                            font.family: overlay.theme.fontUi
-                            font.weight: Font.Medium
-                            font.pixelSize: 13
-                            color: overlay.colors.ink
-                            wrapMode: Text.NoWrap
-                            maximumLineCount: 1
-                            elide: Text.ElideRight
-                        }
-
-                        LucideIcon {
-                            objectName: "sourceOptionTick:" + sourceOption.modelData.index
-                            Layout.alignment: Qt.AlignVCenter
-                            glyph: "check"
-                            size: 15
-                            color: overlay.colors.ink
-                            visible: sourceOption.isCurrent
-                        }
+                    SourceGlyph {
+                        objectName: "sourceOptionGlyph:" + sourceOption.modelData.index
+                        x: 12
+                        y: 5.5
+                        size: 17
+                        sourceName: sourceOption.modelData.name
+                        color: overlay.colors.ink
                     }
 
-                    MouseArea {
-                        id: sourceOptionArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        // Bounds-checked against the model this component
-                        // owns.
-                        onClicked: {
-                            const i = sourceOption.index;
-                            if (i < 0 || i >= overlay.enabledSources.length) return;
-                            const chosen = overlay.enabledSources[i];
-                            overlay.sourceChosen(chosen.index, chosen.name);
-                        }
+                    FlyoutLabel {
+                        objectName: "sourceOptionName:" + sourceOption.modelData.index
+                        theme: overlay.theme
+                        x: 38
+                        boxY: 5
+                        boxHeight: 18
+                        // Up to the check, or to the row's own margin.
+                        width: (sourceOptionTick.visible ? sourceOptionTick.x - 6 : sourceOption.width - 6) - x
+                        text: sourceOption.modelData.name
+                        font.pixelSize: 14
+                        color: overlay.colors.ink
+                    }
+
+                    LucideIcon {
+                        id: sourceOptionTick
+                        objectName: "sourceOptionTick:" + sourceOption.modelData.index
+                        x: 276
+                        y: 5.5
+                        glyph: "check-light"
+                        size: 17
+                        color: overlay.colors.ink
+                        visible: sourceOption.modelData.index === overlay.activeSourceIndex
+                    }
+
+                    FocusRing {
+                        colors: overlay.colors
+                        inside: true
+                        controlRadius: sourceOption.radius
+                        visible: overlay.cursor.ringed(sourceOption.index)
                     }
                 }
             }
+
+            // One area for all rows: a source update rebuilds the rows, and a
+            // press must survive that.
+            MouseArea {
+                id: rowArea
+                objectName: "sourceListArea"
+                x: 8
+                width: 304
+                height: flick.contentHeight
+                hoverEnabled: true
+
+                function rowAt(y) { return Math.floor(y / overlay.rowHeight); }
+                onPositionChanged: mouse => overlay.cursor.pointerMoved(rowArea.rowAt(mouse.y), rowArea.mapToItem(null, mouse.x, mouse.y))
+                onExited: overlay.cursor.pointerLeft(overlay.chosenRow)
+                onClicked: mouse => overlay.choose(rowArea.rowAt(mouse.y))
+            }
+        }
+
+        ThinScrollBar {
+            objectName: "sourceListScrollBar"
+            x: 311
+            y: flick.y
+            colors: overlay.colors
+            target: flick
         }
     }
 }

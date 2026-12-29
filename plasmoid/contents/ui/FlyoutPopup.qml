@@ -17,7 +17,7 @@
 //   -(contentItem.size - window.size)/2 and only recomputes on contentItem
 //   geometry changes, but Dialog resizes its contentItem before its window
 //   (syncToMainItemSize()). Every Overlay-hosted Popup (AmpListOverlay,
-//   SourceListOverlay) then renders shifted and press-outside-to-close is
+//   SourceListOverlay, PowerMenu) then renders shifted and press-outside-to-close is
 //   dead outside the shifted rect. fixOverlay() resets it to (0,0)
 //   whenever the window's size or visibility changes.
 //
@@ -127,8 +127,8 @@ PlasmaCore.Dialog {
         enabled: flyoutPopup.visible
 
         // Content-driven size. No binding loop: FlyoutContent's implicit
-        // sizes (theme.panelWidth, mainColumn.implicitHeight) don't depend
-        // on its own width/height.
+        // sizes (theme.panelWidth, theme.panelHeight) don't depend on its
+        // own width/height.
         implicitWidth: flyoutContent.implicitWidth
         implicitHeight: flyoutContent.implicitHeight
 

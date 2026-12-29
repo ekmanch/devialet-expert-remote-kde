@@ -65,15 +65,23 @@ QtObject {
     readonly property string fontMono: theme._jbRegular.status === FontLoader.Ready ? theme._jbRegular.font.family : ""
 
     // ---- Spacing/sizing constants reused across the restyle ----
-    readonly property int panelWidth: 300
+    // The flyout's fixed size in every state.
+    readonly property int panelWidth: 320
+    readonly property int panelHeight: 243
     readonly property int radiusLg: 16
-    readonly property int radiusMd: 11
+    // The flyout's buttons, and the rows of its lists and power options.
+    readonly property int radiusControl: 9
     readonly property int radiusSm: 8
 
+    // ---- Opacities of the flyout's design ----
+    // A control that cannot be used right now. The volume row has its own.
+    readonly property real unavailableOpacity: 0.48
+    // The name in a menu row under the pointer (not in the amplifier and
+    // source list, which fill the flyout).
+    readonly property real hoveredTextOpacity: 0.85
+
     // ---- Overlay cards ----
-    // AmpListOverlay.qml and SourceListOverlay.qml, and the rows in them.
-    // Not Kirigami.Units.cornerRadius, which has nothing to do with these
+    // PowerMenu.qml. Not Kirigami.Units.cornerRadius, which has nothing to do with these
     // self-drawn cards.
     readonly property int radiusOverlay: 12
-    readonly property int radiusOverlayRow: 8
 }

@@ -1,20 +1,14 @@
-// QtTest geometry tests for the real SourceListOverlay.qml (Phase 17.1.1),
-// run by scripts/test-qml.sh. Geometry only, no pixels: the offscreen
-// platform the script uses renders effects blank (Phase 17 capture rule),
-// but item positions and sizes are exact there.
+// QtTest geometry tests for the real SourceListOverlay.qml, run by
+// scripts/test-qml.sh. Geometry only, no pixels: the offscreen platform the
+// script uses renders effects blank, but item positions and sizes are exact
+// there.
 //
-// The overlay is parented to a stand-in source row placed where the real
-// one sits since Phase 17.1.0 removed the scroll hint. Since Phase 17.21.1
-// the card overlaps the row's top 33 px (flyout mockup v22 :446), leaving
-// 256 px (SourceListOverlay's spaceAbove = row top 231 + overlap 33 -
-// margin 8): the real amp's six sources (244 px) fit without scrolling,
-// and a longer list (eight here, 324 px) is capped and scrolls.
-// Guards the two 17.1.1 regressions measured on the harness, on the list
-// that still scrolls:
-//   - the selected source must be fully visible when the list opens, even
-//     when it is the last row (the real amp's AIR slot, index 14);
-//   - rows must be exactly as wide as the scroll viewport, so the scrollbar
-//     never covers their right edge (where the selection tick sits).
+// The overlay is parented to a stand-in source row at the real one's place in
+// the 320 x 243 flyout. The list fills the flyout above that row: six sources
+// (the real amp's) fit without scrolling, a longer list scrolls, and the chosen source is in view when it opens, even as the last row
+// (the real amp's AIR slot, index 14).
+
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtTest
@@ -23,8 +17,9 @@ import "../../plasmoid/contents/ui"
 TestCase {
     id: tc
     name: "SourceListOverlay"
-    width: 300
-    height: 330
+    width: 320
+    height: 243
+    visible: true
     when: windowShown
 
     // The real amp's enabled sources (harness scenarios.SOURCE_TABLE).
@@ -37,7 +32,6 @@ TestCase {
         { name: "AIR", index: 14, enabled: true, selected: false }
     ]
     readonly property var threeSources: sixSources.slice(0, 3)
-    // More sources than fit (Phase 17.21.1): the list that still scrolls.
     readonly property var eightSources: sixSources.concat([
         { name: "Coaxial 1", index: 15, enabled: true, selected: false },
         { name: "Phono", index: 16, enabled: true, selected: false }
@@ -46,14 +40,13 @@ TestCase {
     Theme { id: testTheme }
     FlyoutPaletteDark { id: testColors }
 
-    // Stand-in for SourceSelector's row: same 16 px side inset, 50 px tall,
-    // top edge at 231 (the post-17.1.0 flyout: window 330, row at 231).
+    // Stand-in for the source row.
     Item {
         id: row
-        x: 16
-        y: 231
-        width: 268
-        height: 50
+        x: 8
+        y: 193
+        width: 304
+        height: 36
     }
 
     Component {
@@ -65,100 +58,105 @@ TestCase {
             activeSourceIndex: 0
         }
     }
+    Component { id: glyphComponent; SourceGlyph {} }
+    SignalSpy { id: chosenSpy; signalName: "sourceChosen" }
 
     property var overlay: null
 
-    function findByName(item, name) {
-        if (!item) return null;
-        if (item.objectName === name) return item;
-        const kids = item.children || [];
-        for (let i = 0; i < kids.length; ++i) {
-            const hit = findByName(kids[i], name);
-            if (hit) return hit;
-        }
-        return null;
-    }
+    function part(name) { return findChild(overlay.contentItem, name); }
 
-    function tickOf(rowItem, sourceIndex) {
-        // The tick icon, found by its objectName.
-        return findByName(rowItem, "sourceOptionTick:" + sourceIndex);
-    }
-
-    function openWith(sources, activeIndex) {
+    function openWith(sources, activeIndex, keyboard) {
         overlay = createTemporaryObject(overlayComponent, row, {
             enabledSources: sources,
             activeSourceIndex: activeIndex
         });
         verify(overlay, "overlay created");
-        overlay.open();
+        chosenSpy.clear();
+        chosenSpy.target = overlay;
+        overlay.show(keyboard === true);
         tryVerify(function () { return overlay.opened; }, 2000, "overlay opened");
-        // Let the layouts and any open-time scroll settle.
-        wait(50);
-        return overlay.contentItem.contentItem;   // ScrollView's Flickable
+        return part("sourceListFlick");
     }
 
     function cleanup() {
+        chosenSpy.target = null;
         if (overlay) overlay.close();
         overlay = null;
     }
 
-    function test_six_sources_fit_without_scrolling() {
-        const flick = openWith(sixSources, 14);
-        compare(overlay.height, 244, "six rows: 6 x 36 + 5 x 4 + 2 x 4");
-        verify(flick.contentHeight <= flick.height, "content fits the viewport, so no scrollbar");
-        compare(flick.contentY, 0, "no scroll when everything fits");
-        compare(overlay.y + overlay.height, 33, "card bottom 33 px below the row's top edge");
-        const rowItem = findByName(overlay.contentItem, "sourceOption:0");
-        compare(rowItem.width, 260, "rows span the card (268 - 2 x 4), no scrollbar gutter");
-    }
-
-    function test_eight_sources_are_capped_and_scroll() {
-        const flick = openWith(eightSources, 0);
-        compare(overlay.height, 256, "capped to the room above the card's bottom edge");
-        verify(flick.contentHeight > flick.height, "content taller than the viewport, so it scrolls");
-    }
-
-    function test_selected_source_is_fully_visible_on_open_data() {
-        return eightSources.map(function (s) { return { tag: s.name, sourceIndex: s.index }; });
-    }
-    function test_selected_source_is_fully_visible_on_open(data) {
-        const flick = openWith(eightSources, data.sourceIndex);
-        const rowItem = findByName(overlay.contentItem, "sourceOption:" + data.sourceIndex);
-        verify(rowItem, "selected row exists");
-        const top = rowItem.mapToItem(flick, 0, 0).y;
-        const bottom = top + rowItem.height;
-        verify(top >= 0, "selected row top " + top + " inside the viewport");
-        verify(bottom <= flick.height, "selected row bottom " + bottom + " inside the viewport (" + flick.height + ")");
-        const tick = tickOf(rowItem, data.sourceIndex);
-        verify(tick && tick.visible, "tick shown on the selected row");
-        const tickRight = tick.mapToItem(flick, tick.width, 0).x;
-        verify(tickRight <= flick.width, "tick right edge " + tickRight + " inside the viewport width " + flick.width);
-    }
-
-    function test_rows_fill_exactly_the_viewport_width_data() {
+    function test_fills_the_flyout_above_the_row_data() {
         return [
-            { tag: "eight sources, scrolling", sources: eightSources },
-            { tag: "six sources, no scrollbar", sources: sixSources },
-            { tag: "three sources, no scrollbar", sources: threeSources }
+            { tag: "three", sources: threeSources, scrolls: false },
+            { tag: "six", sources: sixSources, scrolls: false },
+            { tag: "eight", sources: eightSources, scrolls: true }
         ];
     }
-    function test_rows_fill_exactly_the_viewport_width(data) {
+    function test_fills_the_flyout_above_the_row(data) {
         const flick = openWith(data.sources, data.sources[0].index);
-        for (let i = 0; i < data.sources.length; ++i) {
-            const rowItem = findByName(overlay.contentItem, "sourceOption:" + data.sources[i].index);
-            verify(rowItem, "row " + data.sources[i].name);
-            compare(rowItem.width, flick.width, "row " + data.sources[i].name + " width equals the viewport width");
-        }
+        compare(row.x + overlay.x, 0);
+        compare(row.y + overlay.y, 0);
+        compare(overlay.width, 320);
+        compare(overlay.height, 182);
+        compare(overlay.background, null, "on the flyout's own background");
+        const inFlyout = item => { const p = item.mapToItem(tc, 0, 0); return [p.x, p.y, item.width, item.height].join(" "); };
+        compare(inFlyout(flick), "0 8 320 168");
+        data.sources.forEach((s, i) => compare(inFlyout(part("sourceOption:" + s.index)), "8 " + (8 + i * 28) + " 304 28", s.name));
+        compare(flick.contentHeight > flick.height, data.scrolls);
+        const bar = part("sourceListScrollBar");
+        compare(bar.visible, data.scrolls);
+        compare(findChild(bar, "scrollBarHandle").mapToItem(tc, 0, 0).x, 314);
+        compare(flick.contentY, 0, "the first source is chosen, so the list is at the top");
     }
 
-    function test_short_list_opens_unscrolled() {
-        const flick = openWith(threeSources, 2);
-        verify(flick.contentHeight <= flick.height, "three sources fit without scrolling");
-        compare(flick.contentY, 0, "no scroll when everything fits");
+    function test_chosen_source_is_in_view_and_highlighted_data() {
+        return eightSources.map(function (s) { return { tag: s.name, sourceIndex: s.index }; });
+    }
+    function test_chosen_source_is_in_view_and_highlighted(data) {
+        const flick = openWith(eightSources, data.sourceIndex);
+        const rowItem = part("sourceOption:" + data.sourceIndex);
+        const top = rowItem.mapToItem(flick, 0, 0).y;
+        verify(top >= 0 && top + rowItem.height <= flick.height, "row at " + top + " in a viewport of " + flick.height);
+        verify(Qt.colorEqual(rowItem.color, testColors.menuHover));
+        verify(part("sourceOptionTick:" + data.sourceIndex).visible);
     }
 
-    function test_first_source_selected_keeps_the_list_at_the_top() {
-        const flick = openWith(eightSources, 0);
-        compare(flick.contentY, 0, "already visible, so no scroll");
+    // The highlight follows the pointer, the check stays.
+    function test_highlight_follows_the_pointer() {
+        openWith(threeSources, 0);
+        const second = part("sourceOption:1");
+        mouseMove(second, 20, 10);
+        mouseMove(second, 22, 12);
+        tryVerify(() => Qt.colorEqual(second.color, testColors.menuHover));
+        compare(part("sourceOption:0").color.a, 0);
+        verify(part("sourceOptionTick:0").visible);
+        verify(!part("sourceOptionTick:1").visible);
+        mouseClick(second);
+        compare(chosenSpy.count, 1);
+        compare(chosenSpy.signalArguments[0][0], 1);
+        compare(chosenSpy.signalArguments[0][1], "UPnP");
+    }
+
+    function test_keyboard_moves_scrolls_and_chooses() {
+        const flick = openWith(eightSources, 0, true);
+        verify(overlay.cursor.ringed(0), "opened with the ring on the chosen source");
+        for (let i = 0; i < 9; ++i) keyClick(Qt.Key_Down);
+        verify(overlay.cursor.ringed(7), "stops at the last row");
+        compare(flick.contentY, flick.contentHeight - flick.height, "and shows it");
+        keyClick(Qt.Key_Up);
+        keyClick(Qt.Key_Return);
+        compare(chosenSpy.count, 1);
+        compare(chosenSpy.signalArguments[0][0], 15);
+    }
+
+    function test_glyph_by_name_data() {
+        return [
+            { tag: "Optical 2", kind: "optical" }, { tag: "UPnP", kind: "upnp" }, { tag: "Roon Ready", kind: "roon" },
+            { tag: "AirPlay", kind: "airplay" }, { tag: "Spotify", kind: "spotify" }, { tag: "AIR", kind: "air" },
+            { tag: "Phono", kind: "optical" }, { tag: "", kind: "optical" }
+        ];
+    }
+    function test_glyph_by_name(data) {
+        const glyph = createTemporaryObject(glyphComponent, tc, { sourceName: data.tag });
+        compare(glyph.kind, data.kind);
     }
 }

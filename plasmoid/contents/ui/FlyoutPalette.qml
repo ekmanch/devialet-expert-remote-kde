@@ -35,7 +35,7 @@ QtObject {
     // ---- Status ----
     // Ready dot only.
     required property color connected
-    // Standby and not responding dot only.
+    // Standby dot, and the hollow one without an amp.
     required property color standby
     // Dot, progress arc and "Powering on…".
     required property color starting
@@ -47,7 +47,8 @@ QtObject {
     required property color sliderTrack
 
     // ---- Power button, on hover or focus ----
-    // Icon while the amp is on (a click turns it off).
+    // Icon while the amp is on (a click turns it off); also everything that
+    // says the amp does not respond.
     required property color powerOff
     required property color offHoverFill
     required property color offHoverRing

@@ -1,5 +1,5 @@
 // Ends FlyoutContent.qml's "Booting" display when the daemon never does.
-// "Booting" disables the power button (togglePower() returns early), so
+// "Booting" disables the power button (sendPower() returns early), so
 // without this a silent daemon would leave the flyout stuck until
 // plasmashell restarts: the daemon down, restarted mid-boot (its deadline
 // is in memory only) or a failed BeginPowerOnBoot call.
@@ -16,7 +16,7 @@
 // BOOT_TIMEOUT (20 s, interface.rs) plus one POLL_TICK (1 s, main.rs - the
 // deadline is only checked on the receive loop's tick); the last second is
 // for D-Bus delivery. Both clocks start at the same click
-// (FlyoutContent.togglePower() calls BeginPowerOnBoot there), so a boot
+// (FlyoutContent.sendPower() calls BeginPowerOnBoot there), so a boot
 // the daemon is tracking always resolves first and this never cuts a real
 // boot short (measured 15.0-18.6 s across 21 boots). Firing late only
 // costs stuck seconds in the failure case.
