@@ -49,15 +49,19 @@ BASE = {"amp": "1auto-short", "vol": "-40.0", "mute": "off", "pow": "On", "src":
 WILD = "-"
 
 # ---- amp fixtures ---------------------------------------------------------
-# A = the real amp as the live daemon reports it (busctl, 2026-09-02):
-#     model name resolved via mDNS, so DeviceName is the model name.
+# A = named like the real amp as the live daemon reports it (busctl,
+#     2026-09-02): model name resolved via mDNS, so DeviceName is the
+#     model name.
 # B = a second amp whose mDNS resolution never happened (model_name ""),
 #     so DeviceName falls back to its raw UDP name - which is the
 #     protocol's maximum 31 bytes (status.rs: data[19..19+31]).
-AMP_A = ("192.168.0.22", "My Devialet-ETH", True, "Devialet Expert 140 Pro")
+# The addresses are from 192.0.2.0/24, which is reserved for documentation:
+# the widget under test runs the real devialet-ctl, so a real amp's address
+# here would let a test change that amp's volume (it did, 2026-12-29).
+AMP_A = ("192.0.2.22", "My Devialet-ETH", True, "Devialet Expert 140 Pro")
 AMP_B_UDP_NAME = "Devialet-Expert-Living-Room-ETH"  # 31 chars
 assert len(AMP_B_UDP_NAME) == 31
-AMP_B = ("192.168.0.23", AMP_B_UDP_NAME, True, "")
+AMP_B = ("192.0.2.23", AMP_B_UDP_NAME, True, "")
 
 # (known_amps, selected_ip, effective_ip) per amp value - `effective` is
 # what recompute()'s effective_ip() would return: explicit selection, else
