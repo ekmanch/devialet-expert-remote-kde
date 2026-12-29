@@ -31,6 +31,12 @@ all three.
   **Settled — read it before changing any of those areas, and don't
   re-derive or relitigate what it records.** Add a rule there when a new
   decision is made.
+  - When a change makes something in it untrue, correct or remove that text
+    in the same change.
+  - If it contradicts the code, don't silently follow either one: check the
+    git history, and ask me if it's still unclear.
+  - It is for decisions, reasons and pitfalls, not descriptions of what the
+    code already shows.
 - `docs/protocol.md` — UDP packet structure, transport details, command
   types. Treat as the spec for the networking layer. Anything marked
   "inferred, not confirmed" should be verified against the real device
