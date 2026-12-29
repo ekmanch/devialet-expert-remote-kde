@@ -1,6 +1,6 @@
 // Fonts, sizes, radii and the volume icon map. No colours: those are in
-// FlyoutPalette.qml (flyout) and ColorPalette.qml (OSD, settings window)
-// and their instances. Plain QtObject, not `pragma Singleton` (this
+// FlyoutPalette.qml (flyout) and ColorPalette.qml (OSD) and their
+// instances. Plain QtObject, not `pragma Singleton` (this
 // KPackage has no qmldir module); it holds nothing that needs syncing, so
 // each file that needs it instantiates its own `Theme {}` (docs/DESIGN.md
 // §3).
@@ -47,12 +47,10 @@ QtObject {
     readonly property FontLoader _ftMedium: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_medium.ttf") }
     readonly property FontLoader _ftSemibold: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_semibold.ttf") }
     readonly property FontLoader _mrRegular: FontLoader { source: Qt.resolvedUrl("../fonts/manrope_regular.ttf") }
-    // OSD, settings window and panel number: Space Grotesk, JetBrains Mono.
+    // OSD: Space Grotesk and JetBrains Mono; panel number: JetBrains Mono.
     readonly property FontLoader _sgSemibold: FontLoader { source: Qt.resolvedUrl("../fonts/space_grotesk_semibold.ttf") }
-    readonly property FontLoader _sgBold: FontLoader { source: Qt.resolvedUrl("../fonts/space_grotesk_bold.ttf") }
     readonly property FontLoader _jbRegular: FontLoader { source: Qt.resolvedUrl("../fonts/jetbrains_mono_regular.ttf") }
     readonly property FontLoader _jbMedium: FontLoader { source: Qt.resolvedUrl("../fonts/jetbrains_mono_medium.ttf") }
-    readonly property FontLoader _jbSemibold: FontLoader { source: Qt.resolvedUrl("../fonts/jetbrains_mono_semibold.ttf") }
 
     // Family names, available once a weight of each family has loaded.
     // "" (Qt's default UI font) while loading, rather than blank text.
