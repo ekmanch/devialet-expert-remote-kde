@@ -42,12 +42,13 @@ QtObject {
     // One file per weight in use. Fixed-weight files, not the variable ones
     // Google Fonts also offers: with those Qt ignored font.weight and
     // painted everything at their thinnest weight (docs/DESIGN.md §6).
-    // Flyout: Figtree, and Manrope for the volume readout.
+    // Flyout: Figtree, and Manrope for the volume readout. Panel number:
+    // Manrope, its "dB" Figtree.
     readonly property FontLoader _ftRegular: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_regular.ttf") }
     readonly property FontLoader _ftMedium: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_medium.ttf") }
     readonly property FontLoader _ftSemibold: FontLoader { source: Qt.resolvedUrl("../fonts/figtree_semibold.ttf") }
     readonly property FontLoader _mrRegular: FontLoader { source: Qt.resolvedUrl("../fonts/manrope_regular.ttf") }
-    // OSD: Space Grotesk and JetBrains Mono; panel number: JetBrains Mono.
+    // OSD: Space Grotesk and JetBrains Mono.
     readonly property FontLoader _sgSemibold: FontLoader { source: Qt.resolvedUrl("../fonts/space_grotesk_semibold.ttf") }
     readonly property FontLoader _jbRegular: FontLoader { source: Qt.resolvedUrl("../fonts/jetbrains_mono_regular.ttf") }
     readonly property FontLoader _jbMedium: FontLoader { source: Qt.resolvedUrl("../fonts/jetbrains_mono_medium.ttf") }
@@ -55,7 +56,7 @@ QtObject {
     // Family names, available once a weight of each family has loaded.
     // "" (Qt's default UI font) while loading, rather than blank text.
     readonly property string fontUi: theme._ftRegular.status === FontLoader.Ready ? theme._ftRegular.font.family : ""
-    // The flyout's volume readout only.
+    // The volume numbers of the flyout and the panel.
     readonly property string fontVolume: theme._mrRegular.status === FontLoader.Ready ? theme._mrRegular.font.family : ""
     // For `font.features` on every volume number: all digits equally wide.
     readonly property var tabularDigits: ({ "tnum": 1 })

@@ -1,12 +1,12 @@
 // The volume number beside the panel glyph (docs/DESIGN.md §8; tray icon
-// mockup v8 `.dv-num` :102-104 and widget() :342-350): whole dB in the mono
-// font with a small "dB" at 0.7 em and 60 %. Only ever a number: while the
-// volume is not known PanelIcon hides it.
+// mockup v8 `.dv-num` :102-104 and widget() :342-350): whole dB in Manrope
+// with tabular digits, and a small "dB" in Figtree at 0.7 em and 60 %, like
+// the flyout's readout. Only ever a number: while the volume is not known
+// PanelIcon hides it.
 //
-// `reserveChars` > 0 fixes the width at that many digits plus the unit
-// (the mockup's RESERVE, :340), so nothing beside the number moves when
-// its length changes; the text is left-aligned inside it. 0 sizes to the
-// text.
+// `reserveText` fixes the width at that number's plus the unit (the mockup's
+// RESERVE, :340), so nothing beside the number moves when its length
+// changes; the text is left-aligned inside it. Empty sizes to the text.
 
 pragma ComponentBehavior: Bound
 
@@ -20,7 +20,7 @@ Item {
     property bool muted: false
     property color color: "black"
     property int fontPixelSize: 14
-    property int reserveChars: 0
+    property string reserveText: ""
 
     readonly property Theme theme: Theme {}
 
@@ -33,19 +33,18 @@ Item {
 
     // `.u{margin-left:1px}`.
     readonly property int unitGap: 1
-    readonly property real reservedWidth: Math.ceil(root.reserveChars * digit.advanceWidth + root.unitGap + unit.implicitWidth)
+    readonly property real reservedWidth: Math.ceil(reserve.advanceWidth + root.unitGap + unit.implicitWidth)
     readonly property real naturalWidth: number.implicitWidth + root.unitGap + unit.implicitWidth
 
-    implicitWidth: root.reserveChars > 0 ? root.reservedWidth : Math.ceil(root.naturalWidth)
+    implicitWidth: root.reserveText !== "" ? root.reservedWidth : Math.ceil(root.naturalWidth)
     implicitHeight: number.implicitHeight
     opacity: root.muted ? 0.4 : 1.0
 
-    // One digit's advance; every digit and the minus sign share it in the
-    // mono font.
+    // Stands for every number of its length: the digits are equally wide.
     TextMetrics {
-        id: digit
+        id: reserve
         font: number.font
-        text: "0"
+        text: root.reserveText
     }
 
     Text {
@@ -55,12 +54,13 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: root.format(root.volumeDb)
         textFormat: Text.PlainText
-        font.family: root.theme.fontMono
+        font.family: root.theme.fontVolume
         font.pixelSize: root.fontPixelSize
+        font.features: root.theme.tabularDigits
         color: root.color
     }
 
-    // On the number's baseline through an anchor: both are one font whose
+    // On the number's baseline through an anchor: both are fonts whose
     // metrics never change at runtime, so the Qt.AlignBaseline rule
     // (docs/DESIGN.md §5) does not apply.
     Text {
@@ -71,7 +71,7 @@ Item {
         anchors.baseline: number.baseline
         text: "dB"
         textFormat: Text.PlainText
-        font.family: root.theme.fontMono
+        font.family: root.theme.fontUi
         font.pixelSize: Math.round(root.fontPixelSize * 0.7)
         color: root.color
         opacity: 0.6

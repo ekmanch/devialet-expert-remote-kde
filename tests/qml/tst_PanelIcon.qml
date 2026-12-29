@@ -174,6 +174,34 @@ Item {
             compare(icon.implicitWidth, width);
         }
 
+        // The reserved width is one number's, so it only holds for the others
+        // while every digit is equally wide. Manrope's default digits are not;
+        // its tabular ones are.
+        function test_every_number_fits_its_reserved_width_data() {
+            return [
+                { tag: "20 px glyph", glyphSize: 20 },
+                { tag: "22 px glyph", glyphSize: 22 },
+                { tag: "32 px glyph", glyphSize: 32 }
+            ];
+        }
+        function test_every_number_fits_its_reserved_width(data) {
+            const number = part("number");
+            icon.glyphSize = data.glyphSize;
+            compare(number.font.family, "Manrope");
+            compare(part("unit").font.family, "Figtree");
+            const widths = {};
+            for (let db = -96; db <= 0; db++) {
+                icon.volumeDb = db;
+                const length = number.text.length;
+                if (widths[length] === undefined)
+                    widths[length] = number.implicitWidth;
+                fuzzyCompare(number.implicitWidth, widths[length], 0.1, number.text);
+                if (db >= icon.floorDb && db <= icon.ceilingDb)
+                    verify(part("volumeNumber").naturalWidth <= part("volumeNumber").implicitWidth, number.text);
+            }
+            icon.glyphSize = 20;
+        }
+
         // No known volume: the number is removed and the icon collapses to
         // the glyph alone, in both styles.
         function test_collapses_to_the_glyph_without_a_known_volume_data() {
@@ -204,16 +232,16 @@ Item {
         }
 
         function test_reserve_fits_the_wider_range_end() {
-            compare(icon.reserveChars, 3);
+            compare(icon.reserveText, "−45");
             const width = icon.implicitWidth;
             icon.volumeDb = -45;
             verify(part("number").implicitWidth + part("unit").implicitWidth < part("volumeNumber").implicitWidth + 1);
             icon.floorDb = -9;
             icon.ceilingDb = 0;
-            compare(icon.reserveChars, 2);
+            compare(icon.reserveText, "−9");
             verify(icon.implicitWidth < width);
             icon.floorDb = -96;
-            compare(icon.reserveChars, 3);
+            compare(icon.reserveText, "−96");
             compare(icon.implicitWidth, width);
         }
 

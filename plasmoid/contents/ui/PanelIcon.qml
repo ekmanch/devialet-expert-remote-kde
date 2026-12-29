@@ -50,8 +50,11 @@ Item {
 
     readonly property int gap: Math.round(root.glyphSize * 0.3)
     // The wider of the two range ends, as the number prints them.
-    readonly property int reserveChars: Math.max(number.format(root.floorDb).length,
-                                                 number.format(root.ceilingDb).length)
+    readonly property string reserveText: {
+        const floor = number.format(root.floorDb);
+        const ceiling = number.format(root.ceilingDb);
+        return floor.length >= ceiling.length ? floor : ceiling;
+    }
 
     implicitWidth: root.glyphSize + (root.numberShown ? root.gap + number.implicitWidth : 0)
     implicitHeight: root.glyphSize
@@ -80,6 +83,6 @@ Item {
         muted: root.glyphState === "muted"
         color: root.color
         fontPixelSize: Math.round(root.glyphSize * 0.7)
-        reserveChars: root.reserveChars
+        reserveText: root.reserveText
     }
 }
