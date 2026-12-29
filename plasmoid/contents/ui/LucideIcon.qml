@@ -2,22 +2,42 @@
 // and licence text in assets/icons/lucide/), painted in one flat `color`.
 //
 // The files are Lucide's own with the design's stroke width written in: 1.75
-// on the 24 grid, 2 for plus, minus and check.
+// on the 24 grid, 2 for plus, minus, check and circle-alert. Where the design
+// uses an icon in both weights there is a second file: check-light is 1.75,
+// power-bold is 2.
+//
+// Not a Kirigami.Icon: in plasmashell that one looks a file's name up in the
+// icon theme first, so a theme with a "settings" icon of its own (Tela) put
+// that in place of ours (docs/DESIGN.md §6). IconImage paints the file it is
+// given. Its `name`, which would look in the theme, is never set.
+
+pragma ComponentBehavior: Bound
 
 import QtQuick
-import org.kde.kirigami as Kirigami
+import QtQuick.Window
+import QtQuick.Controls.impl as Impl
 
-Kirigami.Icon {
+Item {
     id: icon
 
     // File name without the extension, e.g. "chevron-down".
     required property string glyph
-    property real size: 17
+    property int size: 17
+    property color color
 
     implicitWidth: icon.size
     implicitHeight: icon.size
-    // Without this Kirigami paints 17 px as the 16 px standard size.
-    roundToIconSize: false
-    isMask: true
-    source: Qt.resolvedUrl("../icons/lucide/" + icon.glyph + ".svg")
+
+    Impl.IconImage {
+        objectName: "lucideImage"
+        // The design centres many icons on half pixels; without this they
+        // would be blurred at 100 % scale.
+        x: Math.round(icon.x * Screen.devicePixelRatio) / Screen.devicePixelRatio - icon.x
+        y: Math.round(icon.y * Screen.devicePixelRatio) / Screen.devicePixelRatio - icon.y
+        width: icon.size
+        height: icon.size
+        sourceSize: Qt.size(icon.size, icon.size)
+        source: Qt.resolvedUrl("../icons/lucide/" + icon.glyph + ".svg")
+        color: icon.color
+    }
 }

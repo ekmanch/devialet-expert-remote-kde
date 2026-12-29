@@ -102,12 +102,17 @@ TestCase {
     }
 
     function test_every_icon_loads_data() {
-        return ["arrow-left", "cable", "check", "chevron-down", "minus", "play", "plus",
-                "power", "settings", "volume-2", "volume-x"].map(n => ({ tag: n }));
+        return ["arrow-left", "cable", "check", "check-light", "chevron-down", "circle-alert",
+                "minus", "play", "plus", "power", "power-bold", "settings", "volume-2",
+                "volume-x"].map(n => ({ tag: n }));
     }
     function test_every_icon_loads(data) {
         const icon = createTemporaryObject(iconComponent, tc, { glyph: data.tag });
-        tryCompare(icon, "status", 1);   // Kirigami.Icon.Ready
+        const image = findChild(icon, "lucideImage");
+        tryCompare(image, "status", Image.Ready);
+        verify(String(image.source).endsWith("/icons/lucide/" + data.tag + ".svg"));
+        // A name would be looked up in the user's icon theme.
+        compare(image.name, "");
         compare(icon.implicitWidth, 17);
     }
 }
