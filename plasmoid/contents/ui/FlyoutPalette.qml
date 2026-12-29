@@ -22,7 +22,8 @@ QtObject {
     required property color surfaceTop
     // End of the fill, reached at 87 %. Differs from surfaceTop in Dark only.
     required property color surfaceEnd
-    // Drop-down lists and the settings view. Opaque in every theme.
+    // The power options and the settings' drop-down lists. Opaque in every
+    // theme.
     required property color menu
 
     // ---- Text and lines ----
@@ -66,6 +67,18 @@ QtObject {
     // Mute button while muted: icon, label and outline.
     required property color muteOn
     required property color stepPress
-    // Settings view only: switches that are on, stepper values (ink in Light), play.
+
+    // ---- Settings view ----
+    // Track of a switch, the same on and off.
+    required property color switchTrack
+    // Knob of a switch that is off, and of one that is on.
+    required property color switchOff
+    required property color switchOn
+    // The line under the chosen tab.
+    required property color tabUnderline
+    // Play button.
     required property color settingsAccent
+    // Stepper values: settingsAccent, but ink in Light. No variable of its
+    // own in the design.
+    required property color stepperValue
 }

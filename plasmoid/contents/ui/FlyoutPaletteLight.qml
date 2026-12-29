@@ -41,5 +41,12 @@ FlyoutPalette {
     mutePress: "#1f191c20"
     muteOn: "#f3a257"
     stepPress: "#24191c20"
+
+    // ---- Settings view ----
+    switchTrack: "#e4e7ec"
+    switchOff: "#858b94"
+    switchOn: "#505863"
+    tabUnderline: "#383838"
     settingsAccent: "#f3a257"
+    stepperValue: "#191c20"
 }
