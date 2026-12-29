@@ -1,0 +1,72 @@
+[
+ {
+  "key": "^overlay/AmpListOverlay(/|$)",
+  "dim": "list",
+  "note": "The amplifier list exists only while it is open."
+ },
+ {
+  "key": "^overlay/AmpListOverlay/ampListFlick(/|$)",
+  "dim": "amp",
+  "note": "One row per known amplifier, so the rows, the list's height and the text under a name change with them. The chosen row's text leaves room for its check. The rest of the list stays where it is."
+ },
+ {
+  "key": "^overlay/SourceListOverlay(/|$)",
+  "dim": "slist",
+  "note": "The source list exists only while it is open."
+ },
+ {
+  "key": "^overlay/SourceListOverlay/sourceListFlick/sourceOption:\\d+/sourceOptionName:\\d+$",
+  "dim": "src",
+  "note": "The chosen row's name leaves room for its check."
+ },
+ {
+  "key": "^overlay/PowerMenu(/|$)",
+  "dim": "pmenu",
+  "note": "The power options exist only while they are open."
+ },
+ {
+  "key": "^root/flyoutControls/volumeReadout/volumeNumber/(dbValueLabel|dbUnitLabel)$",
+  "dim": "amp",
+  "note": "Without a connected amplifier the hidden number is a dash. Nothing beside it depends on its width."
+ },
+ {
+  "key": "^root/flyoutControls/volumeReadout/poweringOn/poweringOnLabel$",
+  "dim": "theme",
+  "note": "The design sets \"Powering on…\" 2 px further left and wider in Light, beside its bolder ring."
+ },
+ {
+  "key": "^root/flyoutControls/volumeBlock/volumeSlider/(volumeThumb(/|$)|volumeTrack/volumeFill$)",
+  "dim": "vol",
+  "note": "The slider shows the volume."
+ },
+ {
+  "key": "^root/flyoutControls/volumeBlock/volumeSlider/(volumeThumb(/|$)|volumeTrack/volumeFill$)",
+  "dim": "amp",
+  "note": "Without a connected amplifier the hidden thumb and fill rest at the floor."
+ },
+ {
+  "key": "^root/flyoutControls/volumeReadout/volumeNumber/(dbValueLabel|dbUnitLabel)$",
+  "dim": "vol",
+  "note": "The number starts at a fixed place and its unit follows the last digit."
+ },
+ {
+  "key": "^root/flyoutControls/sourceRow/sourceRowName$",
+  "dim": "src",
+  "note": "The source's name is right-aligned against the chevron, so its left edge follows its length."
+ },
+ {
+  "key": "^root/flyoutControls/sourceRow/sourceRowName$",
+  "dim": "amp",
+  "note": "The same, for the dash without a connected amplifier."
+ },
+ {
+  "key": "^root/flyoutControls/QQuickShaderEffectSource\\[0\\]$",
+  "dim": "*",
+  "note": "Not an item of ours: Qt adds it while the volume row is dimmed as one layer."
+ },
+ {
+  "key": "^root/settingsView/settingsTabs/((general|volume|feedback)Tab(/|$)|tabUnderline$)",
+  "dim": "view",
+  "note": "The three tabs lie side by side, 320 px apart, and slide with the underline."
+ }
+]

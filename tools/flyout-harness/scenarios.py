@@ -15,9 +15,11 @@ for such states and carry no inner product.
 
 import itertools
 
-DIMS = ["amp", "vol", "mute", "pow", "src", "list", "slist", "theme"]
+DIMS = ["amp", "vol", "mute", "pow", "src", "list", "slist", "pmenu", "view", "theme"]
 
-AMP_VALUES = ["0known", "1auto-short", "1auto-long", "1none", "2none", "2sel-short", "2sel-long"]
+# "1offline": chosen, but silent for 8 s ("Not responding"). The daemon keeps
+# the last known power, volume and source then.
+AMP_VALUES = ["0known", "1auto-short", "1auto-long", "1none", "2none", "2sel-short", "2sel-long", "1offline"]
 VOL_VALUES = ["-40.0", "-15.0", "0.0"]
 MUTE_VALUES = ["off", "on"]
 POW_VALUES = ["Off", "Booting", "On"]
@@ -27,6 +29,11 @@ LIST_VALUES = ["closed", "open"]
 # through FlyoutContent.sourceListOpen exactly like `list` drives
 # ampListOpen.
 SLIST_VALUES = ["closed", "open"]
+# Phase 20.7.0: the power options (PowerMenu.qml), which open only while the
+# amp does not respond, and the settings view with its three tabs. Both
+# defaults are left out of state ids, like theme=dark below.
+PMENU_VALUES = ["closed", "open"]
+VIEW_VALUES = ["main", "general", "volume", "feedback"]
 # Phase 17.12.0: the widget theme, pinned per state through
 # FlyoutContent.themeOverride (ThemeSettings.harnessOverride), so captures do
 # not depend on the owner's own Theme setting. "dark" is the base and is left
@@ -41,10 +48,15 @@ VALUES = {
     "src": SRC_VALUES,
     "list": LIST_VALUES,
     "slist": SLIST_VALUES,
+    "pmenu": PMENU_VALUES,
+    "view": VIEW_VALUES,
     "theme": THEME_VALUES,
 }
 
-BASE = {"amp": "1auto-short", "vol": "-40.0", "mute": "off", "pow": "On", "src": "short", "list": "closed", "slist": "closed", "theme": "dark"}
+BASE = {"amp": "1auto-short", "vol": "-40.0", "mute": "off", "pow": "On", "src": "short", "list": "closed", "slist": "closed", "pmenu": "closed", "view": "main", "theme": "dark"}
+# Dimensions added later: at BASE they are left out of state ids, which keeps
+# every earlier run's ids (and compares) valid.
+UNNAMED_AT_BASE = ("pmenu", "view", "theme")
 
 WILD = "-"
 
@@ -62,6 +74,7 @@ AMP_A = ("192.0.2.22", "My Devialet-ETH", True, "Devialet Expert 140 Pro")
 AMP_B_UDP_NAME = "Devialet-Expert-Living-Room-ETH"  # 31 chars
 assert len(AMP_B_UDP_NAME) == 31
 AMP_B = ("192.0.2.23", AMP_B_UDP_NAME, True, "")
+AMP_A_SILENT = AMP_A[:2] + (False,) + AMP_A[3:]
 
 # (known_amps, selected_ip, effective_ip) per amp value - `effective` is
 # what recompute()'s effective_ip() would return: explicit selection, else
@@ -74,6 +87,7 @@ AMP_SCENARIOS = {
     "2none": ([AMP_A, AMP_B], "", ""),   # two known, nothing selected -> not connected
     "2sel-short": ([AMP_A, AMP_B], AMP_A[0], AMP_A[0]),
     "2sel-long": ([AMP_A, AMP_B], AMP_B[0], AMP_B[0]),
+    "1offline": ([AMP_A_SILENT], "", AMP_A[0]),
 }
 
 # ---- source table ---------------------------------------------------------
@@ -114,9 +128,26 @@ def is_connected(amp_value):
 
 
 def normalize(dims):
-    """Collapse the inner dimensions to WILD for not-connected amp values."""
+    """Collapse to WILD every dimension the state does not show."""
     d = dict(dims)
-    if not is_connected(d["amp"]):
+    if d["amp"] != "1offline":
+        d["pmenu"] = BASE["pmenu"]
+    if d["view"] != "main":
+        # The settings show nothing of the amp but "Powering on…" in their
+        # header, and opening them closes every list.
+        for k in ("amp", "vol", "mute", "src", "list", "slist", "pmenu"):
+            d[k] = WILD
+        return d
+    if d["pmenu"] == "open":
+        d["list"] = BASE["list"]  # one overlay at a time
+    if d["amp"] == "1offline":
+        for k in ("vol", "mute", "pow", "src", "slist"):
+            d[k] = WILD
+    elif is_connected(d["amp"]):
+        # The source row works only while the amp is on.
+        if d["list"] == "open" or d["pow"] != "On":
+            d["slist"] = BASE["slist"]
+    else:
         # `slist` collapses too: the source row is disabled while not
         # connected (no amp / no enabled sources), so an open source list
         # is unreachable there - unlike the amp list, which is exactly
@@ -127,12 +158,14 @@ def normalize(dims):
 
 
 def state_id(dims):
-    # theme=dark (the base) is omitted so pre-17.12.0 ids stay unchanged.
-    return "_".join(f"{k}={dims[k]}" for k in DIMS if not (k == "theme" and dims.get(k, "dark") == "dark"))
+    return "_".join(f"{k}={dims[k]}" for k in DIMS
+                    if not (k in UNNAMED_AT_BASE and dims.get(k, BASE[k]) in (BASE[k], WILD)))
 
 
 def build_props(dims):
     """Amp1 property values for a (normalized) dims dict."""
+    # A collapsed dimension still needs a value for the daemon to report.
+    dims = {k: BASE[k] if v == WILD else v for k, v in dims.items()}
     known, selected, effective = AMP_SCENARIOS[dims["amp"]]
     props = {"KnownAmps": list(known), "SelectedAmpIp": selected, "AmpIp": effective}
     if effective == "":
@@ -140,7 +173,7 @@ def build_props(dims):
         return props
     entry = next(k for k in known if k[0] == effective)
     props["DeviceName"] = entry[3] if entry[3] else entry[1]
-    props["Online"] = True
+    props["Online"] = entry[2]
     props["Power"] = dims["pow"] == "On"
     props["PowerState"] = dims["pow"]
     props["Muted"] = dims["mute"] == "on"
@@ -155,7 +188,13 @@ def build_props(dims):
 
 
 def build_ui(dims):
+    view = dims.get("view", "main")
+    # Applied in alphabetical order: settingsTab after settingsOpen, which
+    # goes back to the first tab.
     return {
+        "powerMenuOpen": "true" if dims.get("pmenu") == "open" else "false",
+        "settingsOpen": "false" if view == "main" else "true",
+        "settingsTab": str(max(0, VIEW_VALUES.index(view) - 1)),
         "ampListOpen": "true" if dims["list"] == "open" else "false",
         "sourceListOpen": "true" if dims["slist"] == "open" else "false",
         "themeOverride": dims.get("theme", "dark"),
@@ -190,9 +229,14 @@ def vary(dim_names):
 
 
 def full():
-    # The theme dimension is opt-in (`--vary theme`): the full gate stays the
-    # dark set it has always been (870 states since the slist dimension).
+    # Dark only; `themes` covers the other three.
     return vary([d for d in DIMS if d != "theme"])
+
+
+def themes():
+    """What every theme must get right, without the full cross product."""
+    parts = [["amp", "list", "pmenu"], ["vol", "mute"], ["pow", "view"], ["src", "slist"]]
+    return _dedupe([s for part in parts for s in vary(part + ["theme"])])
 
 
 def smoke():
@@ -205,6 +249,11 @@ def smoke():
         dict(BASE, pow="Booting"),
         dict(BASE, src="long"),
         dict(BASE, amp="0known"),
+        dict(BASE, amp="1offline"),
+        dict(BASE, amp="1offline", pmenu="open"),
+        dict(BASE, view="general"),
+        dict(BASE, view="volume"),
+        dict(BASE, view="feedback"),
     ]
     return _dedupe([base] + [make_state(v) for v in variants])
 
@@ -215,6 +264,8 @@ SETS = {
     "volume-mute": lambda: vary(["vol", "mute"]),
     "power": lambda: vary(["pow", "mute"]),
     "source": lambda: vary(["src", "slist"]),
+    "settings": lambda: vary(["view", "pow"]),
+    "themes": themes,
     "full": full,
 }
 

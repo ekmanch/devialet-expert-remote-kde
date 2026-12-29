@@ -1,204 +1,143 @@
-# Flyout verification harness (Phase 7.2.0)
+# Flyout harness
 
-The §5 verification suite from the flyout-rebuild investigation document
-(`context-on-spike-flyout-dialog-rebuild-b-quirky-wand.md`), built as a
-per-phase gate for every content phase from 7.3.0 onward. Two halves:
+Puts the flyout into every state that matters, and checks that nothing moves
+that should not. Two halves:
 
-- **Coordinate half** — `plasmoid/contents/ui/LayoutProbe.qml` logs every
-  item's window/global x/y, size, visibility and text for each state as JSON
-  lines via `console.log` → journald; the driver reads them back and diffs
-  them numerically. This is what catches a sub-pixel shift on an element
-  nobody was looking at (the tooltip's three-round history, §2).
-- **Screenshot half** — `spectacle -b -n -f` per state, cropped to the
-  popup, pixel-diffed exactly (Phase 4.5.3's method), with a same-state
-  control capture as the noise baseline.
+- **Coordinates:** `plasmoid/contents/ui/LayoutProbe.qml` logs every item's
+  position, size, visibility and text for each state as JSON lines to
+  journald. The driver compares them between states. This catches a one-pixel
+  shift on an element nobody was looking at.
+- **Pictures:** `spectacle` captures each state, cropped to the flyout, and
+  the pictures are compared exactly. One state is captured twice, to show how
+  much changes by itself.
 
-No synthetic input is used anywhere. State is driven over D-Bus:
-`fakeamp.py` impersonates the daemon on its real bus name and additionally
-owns a control name the probe listens to (`PopupOpen`, `UiState` as a
-JSON string, `StateId`/`Seq`, `SettleMs`). Opening the popup is `popup.visible = true`
-from inside QML — the same statement the click handler runs.
+No input is simulated. State is driven over D-Bus: `fakeamp.py` takes the
+daemon's bus name and a second one the probe listens to (`PopupOpen`,
+`UiState` as a JSON string, `StateId`, `Seq`, `SettleMs`).
 
-## Preconditions
-
-1. Just the normal reload workflow: `kpackagetool6 --type Plasma/Applet
-   --upgrade plasmoid/` then `plasmashell --replace &` (CLAUDE.md's
-   reload workflow) after any QML change. `main.qml`'s
-   `appletPopupSpikeEnabled` flag no longer needs flipping (Phase 7.8.0
-   Step A cutover) — the new flyout is unconditional now, so `LayoutProbe`
-   is always live behind the harness's own bus name regardless of that
-   flag's value. (Historical: before 7.8.0, this step was "flip
-   `appletPopupSpikeEnabled: true`, reload, revert after" — kept here only
-   as a note in case you're reading this against a pre-cutover checkout.)
-2. Python 3 with PyGObject (`gi`), Pillow and numpy — all present on the
-   dev machine via pacman; `spectacle` on PATH.
-3. Keep hands off mouse and keyboard while a run is in progress: a click
-   elsewhere dismisses the popup (`hideOnWindowDeactivate`).
-4. The real daemon may be running — `run` stops
-   `devialet-remote-daemon.service` itself if it is active and restarts it
-   on exit (including Ctrl-C). A *manually started* foreground daemon must
-   be stopped by hand; the run refuses otherwise.
-
-## Quick start
+## Running it
 
 ```sh
 H=tools/flyout-harness/harness.py
-python3 $H states --set full                 # list + count, no side effects
-python3 $H run --set smoke                   # → tools/flyout-harness/runs/<stamp>/
-python3 $H run --vary vol,mute               # Phase 7.4.0-style subset
-python3 $H run --set full --noise-mask       # Phase 7.7.0 full gate (~438 states)
-python3 $H run --set amp --settle-ms 1200    # settle-floor check, see below
-python3 $H report tools/flyout-harness/runs/<stamp> [--expected expected.json]
-python3 $H compare runs/<a> runs/<b>            # coordinate diff across two runs
+python3 $H states --set full              # list and count, no side effects
+python3 $H run --set smoke                # → tools/flyout-harness/runs/<stamp>/
+python3 $H run --set themes --expected tools/flyout-harness/expected-20.json
+python3 $H run --vary vol,mute            # any dimensions
+python3 $H report runs/<stamp> [--expected FILE]   # analyse again
+python3 $H compare runs/<a> runs/<b>      # coordinates of two runs
 ```
 
-Selection: `--set smoke|amp|volume-mute|power|source|full`, or `--vary
-dim,dim` (others held at the base state `1auto-short / -40.0 / off / On /
-short / closed / closed`), plus `--fix dim=value` filters. Dimensions:
-`amp`, `vol`, `mute`, `pow`, `src`, `list` (amp list overlay open/closed)
-and, since Phase 7.14.0, `slist` (source list overlay open/closed, driven
-through `FlyoutContent.sourceListOpen`; collapses to `-` for
-not-connected amp values like `src` does, since the source row is
-disabled there). Since Phase 17.12.0 there is also `theme`
-(`dark`/`light`/`glass`/`frosted`), pinned per state through the `themeOverride` UiState key
-(`FlyoutContent.themeOverride` → `ThemeSettings.harnessOverride`) so captures
-never depend on the owner's own Theme setting. `dark` is the base, left out
-of state ids (earlier runs stay comparable) and out of `--set full`; use
-`--vary theme` to capture them all. Every run clears the pin on teardown
-(`themeOverride: ""`), so it never outlives the run in the live shell. The
-flyout is translucent, so compare captures across themes or runs over a
-uniform backdrop (Phase 17 capture rule), not the live desktop. Dimensions and values are
-in `scenarios.py`; not-connected amp values (`0known`, `1none`, `2none`)
-collapse vol/mute/pow/src to `-` because the daemon's None branch zeroes
-them — those states carry no inner product.
+Needs Python with PyGObject, Pillow and numpy, and `spectacle`. After a QML
+change, install it and restart the shell first (CLAUDE.md).
 
-## What `run` does
+| set | states | what |
+|---|---|---|
+| `smoke` | 13 | one of each kind, about 20 s |
+| `amp`, `volume-mute`, `power`, `source`, `settings` | | one area each |
+| `themes` | 152 | every area in all four themes, about 4 min |
+| `full` | 522 | every combination, dark only, about 12 min |
 
-1. Stops the systemd daemon unit if active; verifies nobody owns
-   `com.ekmanch.DevialetRemote`; owns it (and the control name) with
-   `DO_NOT_QUEUE` — the fake can never take the name from a live daemon,
-   and never sits queued to grab it later (checked against zbus 5.19's
-   builder: the daemon requests with `DO_NOT_QUEUE`, no replacement flags).
-2. Starts following `journalctl --user -f _COMM=plasmashell`.
-3. Takes one popup-closed full-screen reference (`_closed_full.png`),
-   sets `PopupOpen = true`.
-4. Per state: sets all 13 `Amp1` properties (emitting `PropertiesChanged`
-   one property per signal in the daemon's `emit_all()` order), sets
-   `UiState`, bumps `Seq`. The probe waits `SettleMs`, then dumps. The
-   driver asserts the probe's own `Amp1` snapshot (`AmpIp`, `VolumeDb`,
-   `PowerState`) matches what it set — "state never reached the widget" is
-   a hard error — then screenshots and crops to the popup's **mainItem
-   rectangle** (window position + the root item's offset, × devicePixelRatio,
-   `--pad` 0). Not the whole window: the theme frame's antialiased rounded
-   corners and edges let the desktop behind the popup bleed into a capture
-   (~150 differing pixels in an otherwise identical control pair), and the
-   frame itself never changes with state. Override with `--crop x,y,w,h`
-   in physical px if ever needed.
-5. The first state is captured twice (`<id>__control`); `--noise-mask`
-   does that for every state and excludes each state's self-differing
-   pixels (caret blink, Booting pulse) from its pair diffs.
-6. Closes the popup, releases the names, restarts the daemon unit if it
-   was active, runs the analysis.
+A change to the flyout should pass `themes` with the allowlist, a change to
+its layout `full` as well.
 
-## Output (`runs/<stamp>/`)
+### In the desktop session
 
-| file | content |
+`run` stops `devialet-remote-daemon.service` and starts it again at the end,
+also after Ctrl-C. Check afterwards that it is active and has the amplifier
+selected. Keep your hands off the mouse and keyboard and keep the screen
+saver from starting: a click elsewhere or a lock closes the flyout. The
+desktop shows through Glass and Frosted, so put a plain window or wallpaper
+behind the flyout before comparing pictures.
+
+### In a hidden session
+
+Leaves the desktop, the daemon and the settings alone, and is the better
+choice for a long run. Start `kwin_wayland --virtual` with a `plasmashell`
+in it under `dbus-run-session` with `tests/qml/session-bus.conf`, and run the
+harness with the same environment and `--no-daemon-mgmt`: without that
+switch it stops the real daemon, because the systemd user instance is shared.
+
+- Give the session its own `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+  `XDG_CACHE_HOME` and `XDG_STATE_HOME`. Otherwise it writes into the real
+  `kwinrc` and `kwinoutputconfig.json`.
+- Put stubs for `devialet-ctl` and `devialet-chime` first on `PATH`.
+  **`devialet-ctl` sends real UDP from any session.**
+- For a 4K screen at 200 %, start it with `--width 1920 --height 1080
+  --scale 2`. It may still come up at 100 %: check with `kscreen-doctor -o`
+  and set it with `kscreen-doctor output.1.scale.2`.
+- Set `hardLimitDb=0` in the session's `devialet-expert-remote.conf`. The
+  flyout never shows more than the ceiling, so with the default of −10 the
+  one-digit volume of `vol=0.0` is never on screen.
+- Allow `spectacle` with `KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1`.
+
+## States
+
+A state is one value for each dimension in `scenarios.py`:
+
+| dimension | what |
 |---|---|
-| `states.json` | resolved states: id, dims, Amp1 props, UiState, capture ids |
-| `run.json` | selection, settle, crop box + source, per-state timings, warnings |
-| `coords/<id>.json` | probe dump: `begin` (window/mainItem geometry, dpr, Amp1 snapshot, UI warnings), `items[]`, `windows[]`, `end` |
-| `shots/<id>.png` | cropped capture (`--keep-full` keeps `<id>.full.png`) |
-| `report.md` / `summary.json` | analysis, human / machine |
-| `diffs/*.png` | red-highlighted diff images for non-zero pairs |
+| `amp` | which amplifiers are known and chosen; `1offline` is Not responding |
+| `vol`, `mute`, `pow`, `src` | what the amplifier reports |
+| `list`, `slist`, `pmenu` | amplifier list, source list, power options |
+| `view` | `main`, or the settings on one of their tabs |
+| `theme` | `dark`, `light`, `glass`, `frosted` |
 
-Report sections: (1) control identity — coordinates must be identical,
-pixel noise reported with bbox/row bands; (2) popup geometry per state —
-more than one row means the whole popup resizes (§1 master finding), and
-(Phase 7.7.0) every state's `mainItem` w/h must also equal its own
-implicit w/h — a *stable-but-stuck* size (the AppletPopup popupWidth/
-popupHeight KConfig collision — see Caveats) passes the "one row" check
-but fails this one; (3) unexpected element moves on single-dimension
-flips, grouped by element with Δx/Δy/Δw/Δh and text before/after;
-(3b) moves matched by `expected.json`; (4) pixel diffs per pair;
-(5) warnings. Exit code 1 = control unstable, 3 = popup size doesn't
-match its own implicit size in some state, 2 = unexpected moves, 0 =
-clean.
-
-`expected.json` (optional, per phase): `[{"key": "<regex on key>", "dim":
-"vol" | "*", "note": "dB value label legitimately changes width"}]`.
-
-## House rules for content phases (7.3.0+)
-
-- **Every anchored element gets a stable `objectName`.** Keys fall back
-  to the structural path (`root/ColumnLayout[0]/Label[1]`), which shifts
-  whenever siblings are inserted — the path is a fallback, not the
-  contract.
-- **QML-internal UI state is exposed as plain properties on one item**,
-  and `FlyoutPopup.qml`'s probe points `uiTarget` at it. Phase 7.3.0:
-  `ampListOpen` on the content root — the amp-list overlay binds to it
-  internally (option (b) self-containment), so if the overlay is ever
-  reverted to an in-flow list the harness hook is unchanged. A `UiState`
-  key the target lacks is logged as a warning in `begin.uiWarnings` and in
+- A dimension the state does not show is `-` in its id and not varied. The
+  settings show nothing of the amplifier but its power state, for instance.
+- `pmenu`, `view` and `theme` are left out of an id at their default
+  (`closed`, `main`, `dark`), so that older runs stay comparable.
+- The interface state is set through plain properties of `FlyoutContent.qml`
+  (`ampListOpen`, `settingsOpen`, `settingsTab`, `themeOverride`, …). The
+  theme override is cleared at the end of a run, so no run depends on, or
+  changes, the Theme setting. A property that does not exist is a warning in
   the report.
-- **Re-measure the settle floor per phase.** 600 ms is a starting value
-  (above the current flyout's 160/200 ms behaviours), not a fact. Run the
-  phase's set at the default and at `--settle-ms 1200`; any coordinate
-  that differs between the two sweeps (`harness.py compare a b`) means the
-  layout had not landed at the shorter value. Record the measured floor in TODO.md — never copy it
-  forward (the VolumeToast pin lesson).
-- Nested popup windows (a `PlasmaCore.Dialog`/`AppletPopup` child of any
-  item under `mainItem`) are logged with their own `window` record and
-  walked; their `wx/wy` are relative to their own window.
 
-## Caveats
+## Report
 
-- `spectacle` is run with `QT_QPA_PLATFORM=wayland` forced. From a
-  non-interactive shell in this session it otherwise picks the xcb backend,
-  and an XWayland grab of a Wayland session is a fully transparent image
-  with exit code 0 (the first 7.2.0 smoke run produced blank crops this
-  way). The harness fails hard on an all-transparent capture — but first
-  retries the `spectacle` invocation up to 3 times (Phase 7.7.0, added
-  after two real occurrences ~100 states apart during the full sweep, an
-  intermittent compositor/spectacle timing race — screen-lock/screensaver
-  activity during a run is one real-world trigger, confirmed live).
+`runs/<stamp>/report.md`, and `summary.json` for programs:
 
-- Perpetual animations (Booting dot pulse 550 ms loop, spinner 700 ms) and
-  the placeholder's blinking text caret can never pixel-match between two
-  captures; the control capture surfaces that and `--noise-mask` masks
-  it. Coordinates are unaffected.
-- **Keep hands off the machine for the whole run, screensaver included.**
-  Phase 7.7.0's full sweep hit `popup window is not visible - PopupOpen
-  was not honoured` twice — real window-deactivation events (the user's
-  own interaction, then their screensaver engaging), not a QML bug:
-  `hideOnWindowDeactivate` is genuine `PopupPlasmaWindow` behavior, and
-  anything that steals window activation during a run closes the popup
-  out from under it. `run_capture()` retries once, explicitly forcing
-  `PopupOpen=True` again before re-dumping (not just re-checking the same
-  still-closed window) — recovers from a one-off dismissal, still fails
-  hard if the popup won't reopen. If a run is long enough to risk the
-  screen going idle, disable the screensaver/screen-lock first rather
-  than relying on the retry to absorb repeated hits.
-- **Popup size keys.** libplasma's `AppletPopup::hideEvent()` writes
-  `popupWidth`/`popupHeight` into the applet's KConfig group on *every*
-  close when `appletInterface` is set — no resize needed (read from
-  appletpopup.cpp 6.7.4, confirmed empirically). Until Phase 7.8.0's
-  cutover `FlyoutPopup` and the shell's real flyout share that group, and
-  the real popup applies the keys when it is constructed, so a run would
-  leave the real flyout truncated to the spike's size after the next
-  plasmashell restart. `run` snapshots both keys for every instance of the
-  applet before starting and restores them (or deletes them if they were
-  absent) at teardown, logging both values; `run.json` records
-  `size_keys_before`/`size_keys_restored`. Opening the spike popup by
-  hand has the same effect — clean up with `kwriteconfig6 --delete`
-  (group `[Containments][N][Applets][M][Configuration]`) afterwards.
-- Full-screen captures (kept only with `--keep-full`, plus the one closed
-  reference) contain the whole desktop; `runs/` is gitignored.
-- `fakeamp.py --state <id> [--open] [--ui k=v]` runs the fake standalone
-  for manual poking (real daemon stopped by hand first;
-  `--list-states` prints ids). Restart the daemon yourself afterwards.
-  `--notify volume=<dB>` / `--notify mute=<true|false>` (Phase 17.2.0)
-  additionally emits the daemon's `VolumeCommandNotified` /
-  `MuteCommandNotified` once, 1.5 s after start, so the widget shows its
-  OSD toast (visible 1.8 s) with no real pointer - capture it with
-  `spectacle` on Wayland. Needs a connected `--state` (the widget drops a
-  signal whose ip is not its current amp).
+1. The state captured twice: coordinates must be identical.
+2. The flyout's size in every state: one row, 320 × 243.
+3. Elements that move between two states that differ in one dimension only,
+   first the unexpected ones, then those the allowlist permits.
+4. How much of the picture changes for each of those pairs, with a red
+   difference image in `diffs/`.
+5. Warnings.
+
+Exit code: 0 clean, 1 the same state measured differently twice, 2
+unexpected moves, 3 the flyout is not the size its content asks for.
+
+An element's key is the path of `objectName`s down to it, such as
+`root/flyoutControls/volumeReadout/volumeNumber/dbUnitLabel`. Items without a
+name, or with one that is not unique there, use their type and position
+instead (`Row[2]`), which changes when a sibling is added: name what a rule
+or a comparison refers to.
+
+**Allowlist** (`expected-20.json`): `key` is a regular expression on that key,
+`dim` the dimension it holds for (`*` for all), `note` why it may move. Add a
+rule only for a move that is meant, and as narrow as it can be.
+
+## Pitfalls
+
+- `spectacle` needs `QT_QPA_PLATFORM=wayland` from a non-interactive shell;
+  the harness sets it. Otherwise the picture is fully transparent, with exit
+  code 0. The harness retries three times, then stops with an error.
+- The "Powering on…" arc turns, so its pictures never match. `--noise-mask`
+  captures every state twice and leaves out what differs by itself.
+- The settle time, 600 ms, must be longer than every animation. After adding
+  a slower one, compare a run at the default with one at `--settle-ms 1200`.
+- `--keep-full` keeps whole-screen captures, and `_closed_full.png` always is
+  one. `runs/` is not in git.
+- Plasma's own popup type writes its size into the widget's settings when it
+  closes. The flyout does not use it, but `run` still saves and restores both
+  values, in case that ever changes.
+
+## Looking at one state
+
+```sh
+fakeamp.py --list-states
+fakeamp.py --state <id> --open [--ui themeOverride=glass]
+fakeamp.py --state <id> --notify volume=-22.0     # shows the OSD once
+```
+
+Stop the real daemon first, and start it again afterwards.

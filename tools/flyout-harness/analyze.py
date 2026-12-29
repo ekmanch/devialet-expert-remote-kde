@@ -51,12 +51,44 @@ import scenarios  # noqa: E402
 # corner is a false positive, the center is rotation-invariant and still
 # tracks a real translation 1:1. wx/wy stay in the dump for debugging.
 GEOM = ("wcx", "wcy", "w", "h")
+# Below this a difference is rounding: an item that turns (the "Powering on…"
+# arc) maps its centre through sines and cosines.
+EPSILON = 1e-6
 MAX_BANDS = 12
 
 
 def _load(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def assign_keys(items):
+    """Key every item by the names on its way down from the root.
+
+    An objectName alone is not enough: every FlyoutButton has a "focusRing",
+    every settings row a "rowLabel". So a key is the nearest named ancestor's
+    key, plus the item's own name. Items without a name, and those whose name
+    is not unique there (rows under one tab), take their path from there.
+    """
+    named = {}  # path -> key
+    for rec in items:  # parents come before their children
+        path = rec["path"]
+        up = path
+        base = None
+        while base is None and "/" in up:
+            up = up.rsplit("/", 1)[0]
+            base = named.get(up)
+        rest = path[len(up) + 1:] if base else path
+        rec["key"] = (f"{base}/" if base else "") + (rec["on"] or rest)
+        rec["long_key"] = (f"{base}/" if base else "") + rest
+        if rec["on"] or base is None and "/" not in path:
+            named[path] = rec["key"]
+    counts = {}
+    for rec in items:
+        counts[rec["key"]] = counts.get(rec["key"], 0) + 1
+    for rec in items:
+        if counts[rec["key"]] > 1:
+            rec["key"] = rec["long_key"]
 
 
 def load_coords(run_dir, cid):
@@ -66,6 +98,7 @@ def load_coords(run_dir, cid):
     d = _load(path)
     items = {}
     dup = []
+    assign_keys(d.get("items", []))
     for rec in d.get("items", []):
         if rec["key"] in items:
             dup.append(rec["key"])
@@ -77,7 +110,7 @@ def load_coords(run_dir, cid):
 
 def geom_delta(a, b):
     # Only keys present in both records (a pre-center run lacks wcx/wcy).
-    return {k: b[k] - a[k] for k in GEOM if k in a and k in b and a[k] != b[k]}
+    return {k: b[k] - a[k] for k in GEOM if k in a and k in b and abs(a[k] - b[k]) > EPSILON}
 
 
 def compare_items(ia, ib):
@@ -182,7 +215,7 @@ def run(run_dir, expected_path=None, write=True):
         warn(w)
     for cid, c in coords.items():
         if c["duplicate_keys"]:
-            warn(f"{cid}: duplicate keys {sorted(set(c['duplicate_keys']))[:5]} (objectName reused?)")
+            warn(f"{cid}: duplicate keys {sorted(set(c['duplicate_keys']))[:5]}")
         if c.get("end", {}).get("count") is not None and c["end"]["count"] != len(c.get("items", [])):
             warn(f"{cid}: probe logged {c['end']['count']} items but {len(c['items'])} were parsed (journald drop?)")
         for w in c.get("begin", {}).get("uiWarnings", []) or []:
@@ -391,8 +424,8 @@ def render_report(s, run_info, coords):
             L.append("| dim | from | to | Δx | Δy | Δw | Δh | text before → after |")
             L.append("|---|---|---|---|---|---|---|---|")
             for mv in lst[:40]:
-                fa = mv["a"].split(f"{mv['dim']}=")[1].split("_")[0] if f"{mv['dim']}=" in mv["a"] else "?"
-                fb = mv["b"].split(f"{mv['dim']}=")[1].split("_")[0] if f"{mv['dim']}=" in mv["b"] else "?"
+                fa, fb = (sid.split(f"{mv['dim']}=")[1].split("_")[0] if f"{mv['dim']}=" in sid
+                          else scenarios.BASE[mv["dim"]] for sid in (mv["a"], mv["b"]))
                 if mv["kind"] != "moved":
                     L.append(f"| {mv['dim']} | {fa} | {fb} | {mv['kind']} | | | | |")
                 else:
