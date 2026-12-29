@@ -1,5 +1,5 @@
-// The light theme's card shadow under a control of the OSD or the settings
-// window: flyout mockup v3 `--card-shadow:
+// The light theme's card shadow under a control of the OSD: flyout mockup
+// v3 `--card-shadow:
 // 0 2px 8px -3px rgba(20,16,10,0.10), 0 1px 2px rgba(20,16,10,0.05)`.
 //
 // Put it inside the control's background Rectangle; `z: -1` draws it under

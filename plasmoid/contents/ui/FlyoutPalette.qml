@@ -8,7 +8,7 @@
 // Glass and Frosted are the same theme at 30 % and 60 % opacity. The alpha
 // is part of surfaceTop / surfaceEnd: nothing scales it afterwards.
 //
-// The volume OSD and the settings window use ColorPalette.qml instead.
+// The volume OSD uses ColorPalette.qml instead.
 
 import QtQuick
 

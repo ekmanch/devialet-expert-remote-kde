@@ -1,5 +1,5 @@
-// The dark palette of the OSD and the settings window. See ColorPalette.qml
-// for what each token is for.
+// The dark palette of the OSD. See ColorPalette.qml for what each token is
+// for.
 
 import QtQuick
 
@@ -9,10 +9,8 @@ ColorPalette {
     // ---- Surfaces and controls ----
     surface: "#181818"
     surface3: "#1e1e1e"
-    divider: Qt.rgba(1, 1, 1, 0.08)
 
     // ---- Accent (the original flyout mockup's :root) ----
-    copper: "#c17f4e"
     copperBright: "#e3a06a"
     copperDim: "#8a5c39"
 
@@ -21,9 +19,6 @@ ColorPalette {
     textDim: "#9a9a9f"
     textFaint: "#5c5c60"
 
-    // ---- Status ----
-    dangerBright: "#d17165"
-
     // OSD toast (VolumeToast.qml) background: a fixed translucent graphite
     // gradient with alpha 0.94. Dark keeps this pair rather than the v2
     // mockups' flat #121212 at 0.96 / opaque.
@@ -31,9 +26,9 @@ ColorPalette {
     osdGradientBottom: Qt.rgba(18 / 255, 18 / 255, 20 / 255, 0.94)
 
     // ---- Controls ----
-    accentFill: "#c17f4e"                          // = copper
+    accentFill: "#c17f4e"
     cardShadow: "transparent"                      // no control shadows in dark
-    controlBorder: Qt.rgba(1, 1, 1, 0.08)          // = divider
+    controlBorder: Qt.rgba(1, 1, 1, 0.08)
     // Unused in dark (flat text); the flat colours.
     readoutGradientStart: "#e3a06a"
     readoutGradientEnd: "#e3a06a"
@@ -43,28 +38,4 @@ ColorPalette {
     goldTextMid: "#e3a06a"
     goldTextEnd: "#e3a06a"
     mutedFill: "#5c5c60"
-
-    // ---- Settings page (the values the dark page painted, apart from the
-    // brand mark's ring and disk) ----
-    listBackground: "#1b1b1b"                      // = surface2
-    listHover: "#1e1e1e"                           // = surface3
-    controlValueText: "#e3a06a"                    // = copperBright
-    brandRingStart: "#654c3a"                      // configDialog mockup v30 :246
-    brandRingMid: "#654c3a"
-    brandRingEnd: "#654c3a"
-    brandRingInner: "#262221"
-    brandDiskStart: "#e3a06a"                      // :249
-    brandDiskMid: "#e3a06a"
-    brandDiskEnd: "#e3a06a"
-    switchOff: "#1e1e1e"                           // = surface3
-    switchBorder: Qt.rgba(1, 1, 1, 0.08)           // = divider
-    switchKnobOff: "#e8e6e1"                       // SettingsSwitch.qml's original knob
-    switchKnobOn: "#e3a06a"                        // = copperBright
-    switchKnobShadow: "transparent"
-    switchOnStart: "#8a5c39"                       // = copperDim (flat)
-    switchOnMid: "#8a5c39"
-    switchOnEnd: "#8a5c39"
-    segmentActiveFill: "#1e1e1e"                   // = surface3
-    segmentActiveBorder: "transparent"
-    segmentActiveText: "#e3a06a"                   // = copperBright
 }

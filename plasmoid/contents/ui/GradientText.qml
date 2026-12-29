@@ -1,5 +1,5 @@
 // Gradient-filled text with an optional soft glow, for the light look of
-// the OSD toast's value and the settings window's headings.
+// the OSD toast's value.
 //
 // A hidden Label is the alpha mask; GradientMask.qml paints a horizontal
 // gradient through it. Size this item like the text it replaces (the
