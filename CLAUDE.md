@@ -26,8 +26,8 @@ all three.
 ## Reference docs
 
 - `docs/DESIGN.md` — how the widget works and why: architecture, the D-Bus
-  surface, state and behaviour rules, the settings dialog, QML house rules,
-  the light theme, what was decided against, and the panel icon.
+  surface, state and behaviour rules, the settings and their file, QML house
+  rules, the themes, what was decided against, and the panel icon.
   **Settled — read it before changing any of those areas, and don't
   re-derive or relitigate what it records.** Add a rule there when a new
   decision is made.
@@ -53,11 +53,12 @@ all three.
 - `devialet-expert-remote-design/devialet-desktop.figcraft`, in the private
   sibling repo `devialet-expert-remote-design` (locally at
   `/mnt/media/github/own/devialet-expert-remote-design/`) — the design
-  source for the flyout, volume OSD, settings window and panel icon. Read
-  it with FigCraft: "Screens (dark)", "Screens (light)" and "Panel icon"
-  hold one frame per mockup, named "Screen › state" (Flyout › Source list,
-  Settings › About); colours and type are on "Foundations". Read it only;
-  I edit the design myself.
+  source for the flyout with its settings view, and the panel icon. Read
+  it with FigCraft: "Screens (dark)", "(light)", "(glass)" and "(frosted)"
+  hold one frame per mockup in that theme, named "Screen › state" (Flyout ›
+  Source list), and "Panel icon" the panel's states; colours and type are on
+  "Foundations", the reused parts on "Components". Read it only; I edit the
+  design myself.
   - The mockups show one example of each screen and pattern, not every
     state. Something the widget has and the mockup doesn't is not a
     mistake: never remove or change it for that reason.
@@ -105,18 +106,24 @@ Mode/Bass/Treble (UDP bytes not reverse-engineered).
     that bus (it refuses to start where the real portal's name is owned);
     `tst_SystemScheme.qml` drives it to cover every branch of the
     Follow-system reader.
+  - `QML_XHR_ALLOW_FILE_WRITE=1` / `_READ=1` let `tst_SettingsStore.qml`
+    put damaged settings files into the run's temporary directory; the real
+    settings file is never touched.
   - Notable guards: `tst_PendingAmpState.qml` (the post-boot hold must not
     release on a VolumeRaw match before the send), `tst_Flyout.qml` (the
     five amp states, fixed positions, Not responding's power options,
     keyboard and Escape), `tst_SourceListOverlay.qml` (selected-row
     visibility, six sources without a scrollbar, a longer list capped and
-    scrolling).
+    scrolling), `tst_SettingsStore.qml` (first run, the copy from Plasma's
+    storage, bad values, the limits), `tst_Settings.qml` (the settings view
+    by mouse, keyboard and side-scroll), `tst_PanelIcon.qml` (every number
+    fits its reserved width).
   - Geometry assertions only: offscreen renders effects blank
     (`docs/DESIGN.md` §6, capture rule).
 - Flyout harness: `tools/flyout-harness/harness.py` (Wayland, `spectacle`
-  captures, a `theme` dimension, `expected-17.json` as the current
-  allowlist); see its README. The real ConfigDialog remains an owner
-  check.
+  captures, all four themes and the settings view, `expected-20.json` as
+  the allowlist of what may move); see its README, also for running it in a
+  hidden Plasma session.
 
 ## Working style
 
@@ -238,6 +245,18 @@ against a running shell shows no write and looks like a pass. Compare
 "keys absent after a restart", never "values unchanged" (the values may
 already be the corruption).
 
+## The settings file
+
+The widget's settings are in `~/.config/devialet-expert-remote.conf`
+(`SettingsStore.qml`, `docs/DESIGN.md` §4), not in Plasma's `appletsrc`.
+
+- The running widget does not notice a hand edit: restart plasmashell after
+  one.
+- Deleting the file makes the next start copy the old values from
+  `appletsrc` again. That is how to test the first run.
+- It is my own file. Tests and captures get their own through
+  `XDG_CONFIG_HOME`.
+
 ## Environment
 
 - OS: CachyOS (Arch-based); Desktop: KDE Plasma (Wayland). Editors: Kate,
@@ -273,10 +292,9 @@ already be the corruption).
   of this Wayland session is a fully transparent PNG with exit code 0.
   Fail hard on an all-transparent capture in any screenshot-driven check,
   as `tools/flyout-harness/harness.py` does.
-- Standalone QML drivers: the toast and settings page render under
-  `/usr/lib/qt6/bin/qml` on Wayland (reparent a Dialog's `mainItem` into a
-  plain Window; for the page, set `page.pageScheme.dark` after the portal
-  reply and pin window colours with a scratch `XDG_CONFIG_HOME/kdeglobals`).
+- Standalone QML drivers: the toast renders under `/usr/lib/qt6/bin/qml` on
+  Wayland (reparent the Dialog's `mainItem` into a plain Window). Icons need
+  a real plasmashell (`docs/DESIGN.md` §6).
   `fakeamp.py --ui themeOverride=light --notify volume=<dB>|mute=<bool>`
   shows the real toast for a capture.
 - Repo: `devialet-expert-remote-kde`
@@ -301,10 +319,12 @@ devialet-expert-remote-kde/
 │   │                               #   KPackage, don't nest or "clean up"
 │   ├── metadata.json
 │   └── contents/
-│       ├── ui/                     # main.qml and every QML component
-│       └── config/                 # config.qml, main.xml and the General
-│                                   #   page (referenced as "../config/…",
-│                                   #   docs/DESIGN.md §4)
+│       ├── ui/                     # main.qml, every QML component and
+│       │                           #   the settings (SettingsStore.qml)
+│       ├── config/                 # main.xml only: the old settings, read
+│       │                           #   once on the first run (DESIGN.md §4)
+│       ├── fonts/                  # one file per weight in use
+│       └── icons/                  # Lucide (flyout), volume icons (OSD)
 ├── assets/                         # source-only fonts and icons, outside the
 │                                   #   KPackage payload (the plasmoid bundles
 │                                   #   its own copies); hicolor/ holds the
@@ -314,7 +334,9 @@ devialet-expert-remote-kde/
 ├── systemd/devialet-remote-daemon.service
 ├── packaging/aur/                  # PKGBUILD, .SRCINFO, .install
 ├── tests/qml/                      # QtTest suites, fake portal, bus config
-├── tools/flyout-harness/           # capture harness and fakeamp.py
+├── tools/
+│   ├── flyout-harness/             # capture harness and fakeamp.py
+│   └── spike-flyout-20/            # throwaway applet behind DESIGN.md §9
 └── docs/
     ├── DESIGN.md
     ├── protocol.md
