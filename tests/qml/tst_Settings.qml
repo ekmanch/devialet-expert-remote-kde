@@ -180,18 +180,20 @@ TestCase {
         check({ stepPicker: "232 76 72 27", startupStepper: "192 107.5 112 28", floorStepper: "192 139.5 112 28",
             ceilingStepper: "192 172 112 28" });
         view.tab = 2;
+        check({ chimeToggle: "268 79 36 21", sourcePicker: "184 108 120 27", playButton: "276 172 28 28" });
+        const name = part("systemThemeName");
+        compare([name.mapToItem(flyout, name.width, 0).x, name.horizontalAlignment], [304, Text.AlignRight]);
         store.write({ chimeSourceMode: "theme" });
-        check({ chimeToggle: "268 79 36 21", sourcePicker: "184 108 120 27", soundThemePicker: "16 140 109 27",
-            playButton: "276 139.5 28 28" });
+        check({ soundThemePicker: "184 140 120 27", playButton: "276 172 28 28" });
         store.write({ chimeSourceMode: "file" });
-        check({ fileButton: "16 140 75 27", playButton: "276 139.5 28 28" });
+        check({ fileButton: "160 140 144 27", playButton: "276 172 28 28" });
     }
 
     function test_menu_places_data() {
         return [
             { tag: "themePicker", tab: 0, place: "160 76 144 152" }, { tag: "iconPicker", tab: 0, place: "196 138 108 68" },
             { tag: "stepPicker", tab: 1, place: "184 106 120 96" }, { tag: "sourcePicker", tab: 2, place: "160 138 144 96" },
-            { tag: "soundThemePicker", tab: 2, place: "16 166 144 68" }
+            { tag: "soundThemePicker", tab: 2, place: "160 166 144 68" }
         ];
     }
     function test_menu_places(data) {
@@ -212,11 +214,11 @@ TestCase {
         sounds.themes = [0, 1, 2, 3, 4, 5].map(n => ({ id: "t" + n, name: "A sound theme with a long name " + n, path: "/t" + n }));
         view.tab = 2;
         const picker = part("soundThemePicker");
-        compare(picker.width, 109);
+        compare(picker.width, 120);
         verify(findChild(picker, "pickerLabel").truncated);
-        compare(findChild(picker, "pickerChevron").x, 89);
+        compare(findChild(picker, "pickerChevron").x, 100);
         const menu = openMenu("soundThemePicker");
-        compare(place(menu.background), "16 166 144 68");
+        compare(place(menu.background), "160 166 144 68");
         verify(findChild(menu.contentItem, "menuScrollBar").visible);
         compare(findChild(menu.contentItem, "menuFlick").contentY, 4 * 28, "the chosen one is in view");
     }
@@ -504,14 +506,46 @@ TestCase {
 
     function test_chime_off_dims_the_rest() {
         view.tab = 2;
-        compare(part("feedbackNote").text, "");
         verify(button("playButton").enabled && button("sourcePicker").enabled);
         mouseClick(button("chimeToggle"));
         compare(store.chimeEnabled, false);
-        compare(part("feedbackNote").text, "Chime off");
         verify(!button("playButton").enabled && !button("sourcePicker").enabled);
-        fuzzyCompare(part("sourcePicker").opacity, 0.52, 1e-9);
+        for (const name of ["sourcePicker", "systemThemeName", "soundThemePicker", "fileButton"])
+            fuzzyCompare(part(name).opacity, 0.52, 1e-9, name);
         fuzzyCompare(part("playButton").opacity, 0.48, 1e-9);
+    }
+
+    function test_sound_row_follows_the_source() {
+        view.tab = 2;
+        const names = ["systemThemeName", "soundThemePicker", "fileButton"];
+        const shown = () => names.filter(name => part(name).visible).join();
+        const label = findChild(part("soundThemePicker").parent, "rowLabel");
+        compare([label.text, shown(), part("systemThemeName").text], ["Sound theme", "systemThemeName", "FreeDesktop"]);
+        store.write({ chimeSourceMode: "theme" });
+        compare([label.text, shown()], ["Sound theme", "soundThemePicker"]);
+        store.write({ chimeSourceMode: "file" });
+        compare([label.text, shown()], ["Audio file", "fileButton"]);
+    }
+
+    function test_long_names_are_shortened() {
+        view.tab = 2;
+        verify(!part("systemThemeName").truncated);
+        sounds.themes = [{ id: "freedesktop", name: "A sound theme with a very long name indeed", path: "/t" }];
+        verify(part("systemThemeName").truncated);
+        store.write({ chimeSourceMode: "file", chimeSoundFile: "/music/chime.oga" });
+        verify(!part("fileName").truncated);
+        store.write({ chimeSoundFile: "/music/a kitchen chime with a long name.oga" });
+        verify(part("fileName").truncated);
+        compare(part("fileButton").width, 144);
+    }
+
+    function test_only_the_play_button_plays() {
+        view.tab = 2;
+        mouseClick(view, 50, 186);
+        mouseClick(view, 200, 186);
+        compare(flyout.played, []);
+        mouseClick(button("playButton"));
+        compare(flyout.played, ["/sounds/fd.oga"]);
     }
 
     function test_play_and_choose_a_file() {
@@ -520,8 +554,7 @@ TestCase {
         store.write({ chimeSourceMode: "theme", chimePinnedTheme: "ocean" });
         mouseClick(button("playButton"));
         store.write({ chimeSourceMode: "file" });
-        compare(part("fileName").text, "No file chosen");
-        compare(part("feedbackNote").text, "Choose an audio file");
+        compare(part("fileName").text, "Choose…");
         verify(!button("playButton").enabled);
         fileSpy.target = flyout;
         fileSpy.clear();
@@ -529,7 +562,6 @@ TestCase {
         compare(fileSpy.count, 1);
         store.write({ chimeSoundFile: "/music/a kitchen chime.oga" });
         compare(part("fileName").text, "a kitchen chime.oga");
-        compare(part("feedbackNote").text, "");
         mouseClick(button("playButton"));
         compare(flyout.played, ["/sounds/fd.oga", "/sounds/ocean.oga", "/music/a kitchen chime.oga"]);
     }

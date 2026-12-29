@@ -529,16 +529,29 @@ Item {
             }
             Row {
                 position: 2
-                label: view.chimeSource === "follow" ? view.soundThemes.followDisplayName() : ""
+                label: view.chimeSource === "file" ? "Audio file" : "Sound theme"
+
+                FlyoutLabel {
+                    objectName: "systemThemeName"
+                    visible: view.chimeSource === "follow"
+                    theme: view.theme
+                    x: 112
+                    boxY: 7
+                    boxHeight: 17
+                    width: 192
+                    horizontalAlignment: Text.AlignRight
+                    opacity: view.chimeOn ? 1.0 : 0.52
+                    text: view.soundThemes.followDisplayName()
+                    font.pixelSize: 13
+                    color: view.colors.secondary
+                }
 
                 // The room below it is two rows high.
                 Picker {
                     id: soundThemePicker
                     objectName: "soundThemePicker"
                     visible: view.chimeSource === "theme"
-                    x: 16
-                    width: 109
-                    menuX: 0
+                    width: 120
                     menuY: 26
                     visibleRows: Math.min(2, soundThemePicker.options.length)
                     available: view.chimeOn && soundThemePicker.options.length > 0
@@ -556,9 +569,9 @@ Item {
                     visible: view.chimeSource === "file"
                     theme: view.theme
                     colors: view.colors
-                    x: 16
+                    x: 160
                     y: 2
-                    width: 75
+                    width: 144
                     height: 27
                     radius: view.theme.radiusSm
                     available: view.chimeOn
@@ -569,27 +582,21 @@ Item {
                     onClicked: view.fileRequested()
 
                     FlyoutLabel {
+                        objectName: "fileName"
                         theme: view.theme
                         x: 11
                         boxY: 5
                         boxHeight: 17
-                        text: "Choose…"
+                        width: 122
+                        text: view.chimeFile !== "" ? view.chimeFile.substring(view.chimeFile.lastIndexOf("/") + 1) : "Choose…"
                         font.pixelSize: 13
                         color: view.colors.ink
                     }
                 }
-                FlyoutLabel {
-                    objectName: "fileName"
-                    visible: view.chimeSource === "file"
-                    theme: view.theme
-                    x: 101
-                    boxY: 7
-                    boxHeight: 17
-                    width: 167
-                    text: view.chimeFile !== "" ? view.chimeFile.substring(view.chimeFile.lastIndexOf("/") + 1) : "No file chosen"
-                    font.pixelSize: 13
-                    color: view.colors.ink
-                }
+            }
+            Row {
+                position: 3
+                label: "Preview chime"
 
                 FlyoutButton {
                     id: playButton
@@ -597,12 +604,12 @@ Item {
                     theme: view.theme
                     colors: view.colors
                     x: 276
-                    y: 1.5
+                    y: 2
                     width: 28
                     height: 28
                     available: view.chimeOn && view.chimePath !== ""
                     opacity: playButton.available ? 1.0 : view.theme.unavailableOpacity
-                    text: "Play the chime sound"
+                    text: "Preview chime"
                     fill: playButton.down ? view.colors.stepPress
                         : playButton.hovered ? view.colors.controlHover : "transparent"
                     onClicked: view.playRequested(view.chimePath)
@@ -614,20 +621,6 @@ Item {
                         size: 16
                         color: view.colors.settingsAccent
                     }
-                }
-            }
-            Row {
-                position: 3
-
-                FlyoutLabel {
-                    objectName: "feedbackNote"
-                    theme: view.theme
-                    x: 16
-                    boxY: 7.5
-                    boxHeight: 16
-                    text: !view.chimeOn ? "Chime off" : view.chimeSource === "file" && view.chimeFile === "" ? "Choose an audio file" : ""
-                    font.pixelSize: 12
-                    color: view.colors.secondary
                 }
             }
         }

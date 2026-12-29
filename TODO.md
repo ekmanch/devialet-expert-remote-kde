@@ -247,10 +247,10 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
   - The chosen tab has a 2 px underline and Semi Bold text; no filled segment, and no background on hover.
   - Lists follow the menu rules in 20.2.0. The theme list covers its own picker, the others open below theirs.
   - No icon or text may visibly move when a control is pressed or its value changes, as in the main view (`docs/DESIGN.md` §5). This goes for every settings control.
-  - The sound theme picker has a fixed width of 109; longer names are shortened by an ellipsis.
+  - The sound theme picker has a fixed width of 120 and the audio file button one of 144; longer names are shortened by an ellipsis.
   - Switches have the same grey track on and off. The knob is small and on the left when off, larger and on the right when on.
   - New colours in all four palettes: `switch-track`, `switch-off`, `switch-on` and `tab-underline`. In Glass and Frosted `switch-track` has the same value as `menuHover`; Dark and Light have their own. `settingsAccent` keeps its values, but only for the play button (all four themes) and the stepper values (Dark, Glass and Frosted; Ink in Light). Switches no longer use it.
-  - The Feedback tab's fourth row shows a note: "Chime off" while the chime is off, and "Choose an audio file" when Custom file is chosen but no file is set.
+  - The Feedback tab's third row is "Sound theme" (the system theme's name, or a picker) or "Audio file" (a button with the file's name, or "Choose…"). The fourth is "Preview chime"; only its play button is clickable. There is no note or help text.
   - Changes apply and are saved at once. Steppers stop where the limits meet, and moving a limit takes the startup volume along when it has to. A limit that would move the amp's current volume is applied only once the stepping has paused, so the amp does not follow every click. Restoring defaults writes as one change.
   - Launch at login still asks systemd for its state and shows a failure in its row.
 - [ ] 20.5.0 Remove the settings window: `config.qml`, `ConfigGeneral.qml`, the components and icons only it used, and the `settingsWindow` hand-over in `main.qml`. Point "Configure…" to the settings view as found in 20.0.0. Plasma's own Keyboard Shortcuts and About pages cannot be removed, but then nothing in the widget leads to them.
