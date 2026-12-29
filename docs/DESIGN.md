@@ -97,35 +97,45 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 ## 6. Themes
 
-Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system`; Follow system picks Light or Dark only, an unknown value reads as Follow system). Design record of the first light theme: `docs/context-on-light-theme-arc-phase-17.md`.
+Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system`). Follow system picks Light or Dark only. The theme covers the flyout, settings view included, and the OSD; the panel icon follows the Plasma theme instead (section 8). `docs/context-on-light-theme-arc-phase-17.md` records how the first light theme came about; most of what it styles is gone.
 
-**The flyout has its own four palettes** (Phase 20.1.0). `FlyoutPalette.qml` is the token type, `FlyoutPaletteLight/Dark/Glass/Frosted.qml` assign the values of the design's Foundations page, token for token. One token is ours: `stepperValue`, the accent, but Ink in Light. `settingsAccent` is only for the play button. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°. The flyout is a fixed 320 × 243 with every position fixed, so nothing moves with the digits, the state or a mute.
+**`ThemeSettings.qml` picks the palettes** (root-anchored, so the flyout and the OSD can never disagree): `flyoutPalette`, one of four, and `osdPalette`, one of two. The two are separate types and share no colours: the flyout has the Phase 20 design, the OSD keeps the look it had before.
+
+**Follow system** reads the XDG portal's `org.freedesktop.appearance color-scheme` once plus a change watcher (`SystemScheme.qml`): `1` dark, `2` light; anything else, an error or no reply in 2 s falls back to `Kirigami.Theme.backgroundColor`'s brightness. Starts dark.
+
+**Every colour is a typed `required` token,** and `Theme.qml` holds none (fonts, sizes, radii, opacities and the OSD's icon map). A forgotten colour is an error when the palette loads, not a black item later. A new colour is a new token in every palette of its type, never a literal in a component. Branch on `colors.isLight` only for a different shape or mechanism (a bolder icon, a gradient or effect against a flat fill), never to choose between two colours.
+
+### Flyout
+
+**Four palettes with the design's values** (Phase 20.1.0). `FlyoutPalette.qml` is the token type; `FlyoutPaletteLight/Dark/Glass/Frosted.qml` hold the values of the design's Foundations page, token for token. One token is ours: `stepperValue`, the accent, but Ink in Light. `settingsAccent` is only for the play button. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°.
+
+**A fixed 320 × 243 with every position fixed,** in every theme and state, so nothing moves with the digits, the state or a mute. The harness allowlist (`tools/flyout-harness/expected-20.json`) lists the few things that may.
 
 **The amplifier list and the source list fill the flyout on the theme's own background** in all four themes, decided after trying opaque ones on the desktop (2026-12-29). They paint nothing behind their rows; `FlyoutContent.qml` hides what they cover instead: the amplifier list everything below the header, the source list everything above the divider. The Source row stays and closes its list again.
 
 **Only menus are opaque,** with a shadow and no outline (`OverlayCardBackground.qml`): the power options, and the lists inside settings (`SettingsMenu.qml`). A settings list opens below its picker, the theme list on top of it, and one with no room for all its rows scrolls: the sound theme list shows two. The settings view itself, including its Restore defaults confirmation, uses the theme's own background. A hovered name is painted at 85 % in menus and at full strength in the two lists that fill the flyout.
 
-**The OSD keeps its own look** through `ColorPalette.qml`, `DarkPalette.qml` and `LightPalette.qml`: light on Light, dark on the other three. The rules below about `ColorPalette` and the gold effects are about the OSD only.
+**Icons are Lucide files, never painted with `Kirigami.Icon`.** Inside plasmashell it looks a file's base name up in the user's icon theme first, even for a full file URL: with Tela our `settings.svg` became Tela's smaller, filled gear, and with a test theme that has all our names every icon was replaced. It does not happen in a standalone QML window, so check it in a real plasmashell. `LucideIcon.qml` uses `IconImage` (`QtQuick.Controls.impl`, a module Qt does not promise to keep) with only `source` set, which paints exactly that file; its `name` would search the theme. It also snaps the icon to whole device pixels, because the design centres many icons on half pixels.
 
-**Fonts are bundled as one file per weight, never as a variable font.** From Google's variable files Qt 6.12 ignored `font.weight` and painted every weight at the thinnest one (only `font.variableAxes` moved it), so any label that forgot the axis would look wrong. **Test fonts with the user's own ones hidden** (a `FONTCONFIG_FILE` that lists only `/usr/share/fonts`, plus an empty `XDG_CONFIG_HOME`): an installed Figtree covers up a broken bundle.
+### Fonts
 
-**Icons in the flyout are Lucide files, never painted with `Kirigami.Icon`.** Inside plasmashell it looks a file's base name up in the user's icon theme first, even for a full file URL: with Tela our `settings.svg` became Tela's smaller, filled gear, and with a test theme that has all our names every icon was replaced. It does not happen in a standalone QML window, so check it in a real plasmashell. `LucideIcon.qml` uses `IconImage` (`QtQuick.Controls.impl`, a module Qt does not promise to keep) with only `source` set, which paints exactly that file; its `name` would search the theme. It also snaps the icon to whole device pixels, because the design centres many icons on half pixels.
+**Bundled as one file per weight, never as a variable font.** From Google's variable files Qt 6.12 ignored `font.weight` and painted every weight at the thinnest one (only `font.variableAxes` moved it), so any label that forgot the axis would look wrong.
 
-**Palettes.** `Theme.qml` holds no colours: fonts, sizes, radii and the volume icon map only. Every colour is a typed `required` token in `ColorPalette.qml`; `DarkPalette.qml` and `LightPalette.qml` only assign values; consumers declare `required property ColorPalette colors`. A new colour is a new token in all three files, with the dark value equal to what dark painted before. Branch on `colors.isLight` only where the themes need a different mechanism (a gradient or effect against a flat fill), never to choose between two colours.
+**Test fonts with the user's own ones hidden:** an installed Figtree covers up a broken bundle. Point `FONTCONFIG_FILE` at a file that lists only `/usr/share/fonts`, and `XDG_CONFIG_HOME` at an empty directory. That file must also set `hintstyle` to `hintslight`, as desktops do. Without it the font engine rounds every digit's width, and tests that measure text fail although nothing is wrong.
 
-**Who picks the palette:** `ThemeSettings.qml` (root-anchored), for the flyout and the OSD toast. It exposes `flyoutPalette` (a `FlyoutPalette`) and `osdPalette` (a `ColorPalette`).
+### OSD
 
-**Follow system** reads the XDG portal's `org.freedesktop.appearance color-scheme` once plus a change watcher (`SystemScheme.qml`): `1` dark, `2` light; anything else, an error or no reply in 2 s falls back to `Kirigami.Theme.backgroundColor`'s brightness. Starts dark.
+**Its own look, in light and dark** (`ColorPalette.qml`, `LightPalette.qml`, `DarkPalette.qml`): light on Light, dark on the other three. Opaque white in light, with darker dim and faint text the owner chose, and a fixed 0.94 gradient in dark.
 
-**OSD toast opacity:** opaque white in light, a hardcoded 0.94 gradient in dark. In light it uses the darker dim/faint text the owner chose for the earlier light flyout.
-
-**Gold effects** (`GradientMask`, `GradientText`, `CardShadow`, all `MultiEffect`):
+**Gold effects,** in light only (`GradientMask`, `GradientText`, `CardShadow`, all `MultiEffect`). The panel icon's mute slash is a `MultiEffect` mask by the same rules:
 1. Build effect items in a `Loader { active: colors.isLight }` with layers on from creation; toggling `layer.enabled` later stopped masking after a theme flip. Keep the plain item in the layout with transparent text and paint over it, so geometry is identical in both themes.
 2. Soften the mask edge on solid strokes and text (`maskThresholdMin` 0.5, `maskSpreadAtMin` 1.0); the default is a hard, jagged cut. A blurred shadow's cut-out (`CardShadow`) doesn't need it: measured, the straight edges are identical and the corners differ by at most 10/255. Do not force `layer.textureSize`.
 3. A shadowed MultiEffect keeps its creation-time geometry: toggle the shadow after every size change, and test any resizable effect item through a resize.
 4. Mask and shadow need two stages; one MultiEffect doing both misaligns the mask.
 
-**Capture rule:** offscreen rendering uses the software scenegraph and paints effects blank, so pixel captures run on Wayland and `grabToImage` output is composited onto a solid backdrop before judging. `scripts/test-qml.sh` runs offscreen and stays geometry-only.
+### Capture rule
+
+Offscreen rendering uses the software scenegraph and paints effects blank, so pixel captures run on Wayland and `grabToImage` output is composited onto a solid backdrop before judging. `scripts/test-qml.sh` runs offscreen and stays geometry-only.
 
 ## 7. Decided against
 
