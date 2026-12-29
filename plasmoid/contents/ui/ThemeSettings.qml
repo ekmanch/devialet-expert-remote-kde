@@ -13,7 +13,7 @@ import QtQuick
 QtObject {
     id: ts
 
-    // Plasmoid.configuration.theme: "system" (default) | "light" | "dark" |
+    // SettingsStore.theme: "system" (default) | "light" | "dark" |
     // "glass" | "frosted". Any other value is treated like "dark".
     required property string mode
 

@@ -19,7 +19,7 @@ QtObject {
     // [{id, name, path}] - every installed sound theme that actually has
     // the one file the chime plays (see scanCommand below). id = the
     // sound-theme directory name (what kdeglobals stores, what
-    // devialet-chime reads, what main.xml chimePinnedTheme persists);
+    // devialet-chime reads, what the chimePinnedTheme setting stores);
     // name = the display name System Settings shows.
     property var themes: []
     // Raw kdeglobals [Sounds] Theme value; "" until read, or when unset.

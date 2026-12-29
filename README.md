@@ -83,6 +83,10 @@ cd devialet-expert-remote-kde
 
 Then add **Devialet Remote** to a panel via **Add Widgets**. If the widget was already on your panel before an upgrade, run `plasmashell --replace &` (or log out and back in) so Plasma loads the new version.
 
+## Settings file
+
+The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The first start copies them from an older version of the widget. You can edit the file by hand, but the widget only reads it when Plasma starts: log out and back in, or run `plasmashell --replace &`. A value it cannot use is replaced by the default.
+
 ## Uninstall
 
 `uninstall.sh` stops **and** disables the background daemon (`systemctl --user disable --now`) and deletes its unit file, removes the plasmoid and its picker icon, and deletes the three binaries from `/usr/local/bin` — so nothing keeps running after it's gone. It is safe to re-run; anything already removed is skipped.
@@ -91,7 +95,7 @@ Then add **Devialet Remote** to a panel via **Add Widgets**. If the widget was a
 ./uninstall.sh
 ```
 
-Two things are deliberately left in place, and named when the script finishes: the daemon's remembered amplifier selection in `~/.config/devialet-remote-daemon/`, and the widget's settings inside Plasma's own `appletsrc`. If the widget is still on a panel, remove it there (right-click → Remove).
+Two things are deliberately left in place, and named when the script finishes: the daemon's remembered amplifier selection in `~/.config/devialet-remote-daemon/`, and the widget's settings in `~/.config/devialet-expert-remote.conf` (settings from versions before that file are still inside Plasma's own `appletsrc`). If the widget is still on a panel, remove it there (right-click → Remove).
 
 ## Architecture
 

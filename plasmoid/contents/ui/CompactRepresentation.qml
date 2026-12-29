@@ -23,6 +23,7 @@ MouseArea {
     required property PlasmoidItem plasmoidItem
     required property PendingAmpState pendingAmpState
     required property VolumeSettings volumeSettings
+    required property SettingsStore settingsStore
     // Forwarded to the flyout and the toast.
     required property ThemeSettings themeSettings
     // The amp's PowerState, from main.qml's root mirror. Gates the wheel
@@ -63,8 +64,8 @@ MouseArea {
     }
 
     function maybeChime(targetDb) {
-        // Master toggle (kcfg chimeEnabled). Checked first so an off toggle
-        // spawns no devialet-chime process at all.
+        // Master toggle (the chimeEnabled setting). Checked first so an off
+        // toggle spawns no devialet-chime process at all.
         if (!root.volumeSettings.chimeEnabled) return;
         if (!root.isPcSourceActive()) return;
         const confirmed = root.pendingAmpState.confirmedVolumeDb;
@@ -223,8 +224,8 @@ MouseArea {
         // Never a hardcoded colour: the panel's own text colour, like a
         // symbolic icon.
         color: Kirigami.Theme.textColor
-        style: Plasmoid.configuration.panelIconStyle
-        showNumber: Plasmoid.configuration.panelIconShowVolume
+        style: root.settingsStore.panelIconStyle
+        showNumber: root.settingsStore.panelIconShowVolume
         vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
         hasAmp: root.ampIp !== ""
         powerState: root.powerState

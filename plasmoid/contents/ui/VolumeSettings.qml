@@ -8,7 +8,7 @@
 // instantiated once in main.qml and passed down as `required property`
 // through CompactRepresentation -> FlyoutPopup -> FlyoutContent ->
 // VolumeBlock. It does not import org.kde.plasma.plasmoid; main.qml
-// binds the Plasmoid.configuration values into the required properties.
+// binds the SettingsStore values into the required properties.
 import QtQuick
 
 QtObject {
@@ -18,7 +18,7 @@ QtObject {
     required property real hardLimitDb
     required property real stepDb
     required property real startupVolumeDb
-    // main.xml `chimeEnabled`, the chime's master switch. Lives here
+    // `chimeEnabled`, the chime's master switch. Lives here
     // because the chime fires from the same stepVolume() paths that use
     // this object. When false both maybeChime()s return before building a
     // command, so devialet-chime is never spawned.
@@ -32,7 +32,7 @@ QtObject {
     // widget for 2-10 s. 20 ms = 50 steps/s (40 ms felt slow). A constant,
     // not a setting.
     readonly property int wheelStepMinIntervalMs: 20
-    // The chime's sound source (main.xml chimeSourceMode /
+    // The chime's sound source (chimeSourceMode /
     // chimePinnedTheme / chimeSoundFile) plus the pinned theme's resolved
     // file, all bound in main.qml. Paths are raw here; quoting for the
     // executable engine's /bin/sh -c happens once, in chimeFileArgument(),

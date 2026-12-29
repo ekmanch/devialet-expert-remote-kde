@@ -12,9 +12,9 @@ import QtQuick
 Item {
     id: root
 
-    // "dial" or "level" (kcfg panelIconStyle).
+    // "dial" or "level" (the panelIconStyle setting).
     property string style: "dial"
-    // kcfg panelIconShowVolume.
+    // The panelIconShowVolume setting.
     property bool showNumber: true
     // A vertical panel never shows the number, whatever the setting.
     property bool vertical: false

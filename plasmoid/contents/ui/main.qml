@@ -26,7 +26,7 @@ PlasmoidItem {
         id: pendingAmpState
 
         // Re-check the clamp when the amp connects: a check run before
-        // ampIp arrived (e.g. the on-load self-heal below) no-op'd, and
+        // ampIp arrived (e.g. when the settings load) no-op'd, and
         // floorDb/hardLimitDb will not change again to retry it. Also
         // covers starting up with an out-of-range stored volume.
         // Deferred because the D-Bus handlers assign ampIp before
@@ -34,25 +34,58 @@ PlasmoidItem {
         onAmpIpChanged: Qt.callLater(root.applyImmediateClamp)
     }
 
+    // Every setting (see SettingsStore.qml).
+    SettingsStore {
+        id: settingsStore
+        systemSchemeKnown: systemScheme.source !== "start"
+        systemDark: systemScheme.dark
+    }
+    Component.onCompleted: {
+        settingsStore.start(Plasmoid.configuration);
+        settingsWindow.takeChanges();
+    }
+
+    // Until 20.5.0 removes the settings window: it still writes to Plasma's
+    // storage, so pass its changes on, all of one Apply together (limits
+    // that move together are only valid together). Plasma also signals
+    // settings that did not change, and the store may differ on those (a
+    // theme converted from the old opacity), hence the comparison.
+    Connections {
+        id: settingsWindow
+        target: Plasmoid.configuration
+        property var seen: ({})
+        function onValueChanged() { Qt.callLater(settingsWindow.pass); }
+        function takeChanges() {
+            const changes = {};
+            for (const key in settingsStore.defaults) {
+                const value = Plasmoid.configuration[key];
+                if (value !== settingsWindow.seen[key]) changes[key] = value;
+                settingsWindow.seen[key] = value;
+            }
+            return changes;
+        }
+        function pass() { settingsStore.write(settingsWindow.takeChanges()); }
+    }
+
     // Volume range and chime settings, root-anchored and forwarded like
     // PendingAmpState (see VolumeSettings.qml).
     VolumeSettings {
         id: volumeSettings
-        floorDb: Plasmoid.configuration.volumeFloorDb
-        hardLimitDb: Plasmoid.configuration.hardLimitDb
-        stepDb: Plasmoid.configuration.volumeStepDb
-        startupVolumeDb: Plasmoid.configuration.startupVolumeDb
-        chimeEnabled: Plasmoid.configuration.chimeEnabled
+        floorDb: settingsStore.volumeFloorDb
+        hardLimitDb: settingsStore.hardLimitDb
+        stepDb: settingsStore.volumeStepDb
+        startupVolumeDb: settingsStore.startupVolumeDb
+        chimeEnabled: settingsStore.chimeEnabled
         // The pinned theme is resolved to a file by soundThemes below;
         // pathFor() reads its `themes`, so this re-evaluates when a scan
         // lands.
-        chimeSourceMode: Plasmoid.configuration.chimeSourceMode
-        chimePinnedTheme: Plasmoid.configuration.chimePinnedTheme
-        chimeSoundFile: Plasmoid.configuration.chimeSoundFile
-        chimePinnedThemePath: soundThemes.pathFor(Plasmoid.configuration.chimePinnedTheme)
+        chimeSourceMode: settingsStore.chimeSourceMode
+        chimePinnedTheme: settingsStore.chimePinnedTheme
+        chimeSoundFile: settingsStore.chimeSoundFile
+        chimePinnedThemePath: soundThemes.pathFor(settingsStore.chimePinnedTheme)
         soundThemes: soundThemes
 
-        // One Apply/OK can change floor and hard limit in the same tick as
+        // One change can move floor and hard limit in the same tick as
         // two separate signals; a direct call would clamp against one new
         // and one stale value. Qt.callLater dedupes calls to the same
         // function value within one event-loop turn, so pass the bare
@@ -60,23 +93,6 @@ PlasmoidItem {
         // dedupe) to get exactly one settled check.
         onFloorDbChanged: Qt.callLater(root.applyImmediateClamp)
         onHardLimitDbChanged: Qt.callLater(root.applyImmediateClamp)
-
-        // Self-heal an invalid floor/hard-limit pair already on disk (e.g.
-        // the INI edited by hand); ConfigGeneral.qml's steppers only stop
-        // new ones. Runs before either representation binds to this
-        // object, so no invalid range is ever visible. This is the only
-        // reliable point: Plasmoid.configuration reads the file once per
-        // plasmashell process and never sees later external writes.
-        // Resets to -40/-39 (floor below hard limit).
-        Component.onCompleted: {
-            if (Plasmoid.configuration.volumeFloorDb >= Plasmoid.configuration.hardLimitDb) {
-                console.log("[VolumeSettings] floor/hardLimit invalid on load (" +
-                            Plasmoid.configuration.volumeFloorDb + " >= " +
-                            Plasmoid.configuration.hardLimitDb + ") - self-healing to -40.0/-39.0");
-                Plasmoid.configuration.volumeFloorDb = -40.0;
-                Plasmoid.configuration.hardLimitDb = -39.0;
-            }
-        }
     }
 
     // Widget-side theme-id -> file resolver, the same SoundThemes.qml the
@@ -85,7 +101,7 @@ PlasmoidItem {
     // started resolves without a restart.
     SoundThemes {
         id: soundThemes
-        readonly property string watchedPinnedTheme: Plasmoid.configuration.chimePinnedTheme
+        readonly property string watchedPinnedTheme: settingsStore.chimePinnedTheme
         onWatchedPinnedThemeChanged: soundThemes.scan()
         Component.onCompleted: soundThemes.scan()
     }
@@ -93,7 +109,7 @@ PlasmoidItem {
     // The colour theme resolved to palettes (see ThemeSettings.qml).
     ThemeSettings {
         id: themeSettings
-        mode: Plasmoid.configuration.theme
+        mode: settingsStore.theme
         // "Follow system", from the XDG settings portal.
         systemDark: systemScheme.dark
     }
@@ -119,10 +135,10 @@ PlasmoidItem {
     }
 
     // Clamp the connected amp's volume into [floorDb, hardLimitDb] at once
-    // when a settings change (or the self-heal) leaves it outside, in both
-    // directions. Only the current AmpIp is touched. Same two steps as
-    // every volume call site: devialet-ctl, then notifyVolume() for the
-    // optimistic mirror (the daemon never sends UDP itself).
+    // when a settings change leaves it outside, in both directions. Only
+    // the current AmpIp is touched. Same two steps as every volume call
+    // site: devialet-ctl, then notifyVolume() for the optimistic mirror
+    // (the daemon never sends UDP itself).
     //
     // Does not unmute: the amp stays muted through a settings correction.
     // A volume packet carries no mute bit, so the command alone does not
@@ -175,6 +191,7 @@ PlasmoidItem {
         plasmoidItem: root
         pendingAmpState: pendingAmpState
         volumeSettings: volumeSettings
+        settingsStore: settingsStore
         themeSettings: themeSettings
         powerState: root.ampPowerState
     }

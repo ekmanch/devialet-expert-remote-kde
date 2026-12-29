@@ -43,7 +43,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **The daemon owns pending command state.** After `NotifyVolumeCommand` / `NotifyMuteCommand`, `VolumeDb` / `Muted` show the commanded value until a broadcast confirms it or 400 ms pass (`PENDING_COMMAND_TIMEOUT`), then fall back to the amp. One owner means every surface (panel icon, flyout, OSD) shows the same value; per-view copies diverged before Phase 5.
 
-**Shared cross-view state is a root-anchored `QtObject`, forwarded as a `required property`.** `PendingAmpState`, `VolumeSettings` and `ThemeSettings` are instantiated once at `main.qml`'s root (the one owner that outlives both representations) and passed down `CompactRepresentation → FlyoutPopup → FlyoutContent`. Never reach into a sibling's state; there is no QML singleton in this KPackage. `required` makes a missed hand-off fail at load instead of silently diverging. Per-file constants with nothing to keep in sync (`Theme.qml`) are re-instantiated per file instead.
+**Shared cross-view state is a root-anchored `QtObject`, forwarded as a `required property`.** `PendingAmpState`, `SettingsStore`, `VolumeSettings` and `ThemeSettings` are instantiated once at `main.qml`'s root (the one owner that outlives both representations) and passed down `CompactRepresentation → FlyoutPopup → FlyoutContent`. Never reach into a sibling's state; there is no QML singleton in this KPackage. `required` makes a missed hand-off fail at load instead of silently diverging. Per-file constants with nothing to keep in sync (`Theme.qml`) are re-instantiated per file instead.
 
 **Post-boot volume hold.** The amp misreports its volume after a boot and drops volume commands sent too early (gotchas #8, #9), so once a boot confirms, the startup volume is sent 500 ms later and the display holds that value until a confirmed match after the send, or 1.5 s (`PendingAmpState.qml`). Every standby boot takes this path, not only the widget's own: a power click arms it at click time, a boot started elsewhere (phone app, IR remote, front panel) arms it on the daemon's `BootObserved` signal, which precedes the `On` push (`FlyoutContent.qml` `noteObservedBoot`). The widget's startup volume therefore applies to every boot it sees; a companion app sending its own startup volume a moment later changes nothing when the values agree and lands as a normal push when they don't. A mains cycle is not covered: the amp goes silent while still reporting On, so there is no edge to observe.
 
@@ -63,13 +63,21 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **The flyout is a `PlasmaCore.Dialog` with `NoBackground`.** It is the only popup class that drops the theme's frame and so allows real transparency; `AppletPopup` (`PlasmaWindow`) has no `NoBackground`. The Dialog deliberately leaves `appletInterface` unset, so it never writes `popupWidth` / `popupHeight` into the applet's config.
 
-## 4. Settings dialog
+## 4. Settings
+
+**`SettingsStore.qml` owns every setting** (Phase 20.3.0): keys, defaults, validation and the file, `~/.config/devialet-expert-remote.conf`, written through `QtCore.Settings`. Nothing else reads `Plasmoid.configuration`, except `main.qml` for the first-run copy and the settings window's changes. Settings change only through `write()`, which takes all settings that depend on each other in one call and validates the result as a whole. The file belongs to the user, not to one widget: two widgets would share it, but would not see each other's changes until a restart.
+
+**What the widget reads is always valid,** whatever is in the file. A missing, damaged or out-of-range value reads as its default, and a bad one is replaced in the file at the next start. If floor and ceiling clash, the floor gives way (its default, or 1 dB below the ceiling), because the ceiling is the safety limit; the startup volume moves to the nearer limit.
+
+**First run:** with none of our keys in the file (no file, or one that cannot be parsed), the settings are copied once from Plasma's old storage, whose keys and defaults (`main.xml`) stay in the package for one release for this. The old opacity becomes a theme: Dark, or Follow system on a dark desktop, turns into Frosted at 45 to 79 % and Glass below 45 %; everything else keeps its theme. For Follow system this waits for the desktop's answer (`SystemScheme.qml`).
+
+**The settings window still writes to Plasma's storage** until 20.5.0 removes it, and `main.qml` passes its changes on. It compares with the values it saw last, because one Apply signals settings that did not change as well. The rest of this section is about that window.
 
 **Plasma provides the dialog.** `Plasmoid.internalAction("configure")` already opens one with Keyboard Shortcuts and About; `contents/config/config.qml` + `main.xml` add our General page beside them (they cannot be removed). No `metadata.json` key is involved.
 
 **`ConfigCategory.source` resolves relative to `contents/ui/`,** wherever `config.qml` lives, for bare strings and `Qt.resolvedUrl` alike. Our pages live in `contents/config/`, so they are referenced as `"../config/ConfigGeneral.qml"`. The wrong path shows up as a misleading Kirigami `PageRow` "Could not convert argument" error that breaks every other page for that dialog session.
 
-**Every setting persists to KConfig, not just applies its effect.** Each control has a `main.xml` entry, is read on load and written on change; a control that only drives its effect resets on the next open. Exception: a control that mirrors external state (Launch at login shows real `systemctl --user is-enabled` output) stores nothing. Verify settings work through a dialog reopen and a widget reload, not an in-session toggle.
+**Every control in the window persists to KConfig, not just applies its effect.** Each control has a `main.xml` entry, is read on load and written on change; a control that only drives its effect resets on the next open. Exception: a control that mirrors external state (Launch at login shows real `systemctl --user is-enabled` output) stores nothing. Verify settings work through a dialog reopen and a widget reload, not an in-session toggle.
 
 **Non-KConfig controls ride Apply/OK through two undocumented page hooks:** a `bool unsavedChanges` property (enables Apply, triggers the discard prompt) and a `saveConfig()` function (called on Apply and OK before the `cfg_*` copy-back, so it must not touch `cfg_*`). OK closes the dialog at once, so an async failure can only be logged and re-queried on the next open; only Apply can show it inline. Classify `systemctl --user is-enabled` by its stdout token, not its exit code (`disabled` and "bus unreachable" both exit 1).
 
@@ -95,7 +103,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 ## 6. Themes
 
-Follow system / Light / Dark / Glass / Frosted (kcfg `theme`, default `system`; Follow system picks Light or Dark only, an unknown value paints Dark). Design record of the first light theme: `docs/context-on-light-theme-arc-phase-17.md`.
+Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system`; Follow system picks Light or Dark only, an unknown value reads as Follow system). Design record of the first light theme: `docs/context-on-light-theme-arc-phase-17.md`.
 
 **The flyout has its own four palettes** (Phase 20.1.0). `FlyoutPalette.qml` is the token type, `FlyoutPaletteLight/Dark/Glass/Frosted.qml` assign the values of the design's Foundations page, token for token. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°. The flyout is a fixed 320 × 243 with every position fixed, so nothing moves with the digits, the state or a mute.
 

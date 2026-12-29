@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Settings for the General page (contents/config/ConfigGeneral.qml).
-  Every control persists here (docs/DESIGN.md §4).
+  The old storage of the settings. The widget reads them from
+  contents/ui/SettingsStore.qml, which copies these values once, on its
+  first run (docs/DESIGN.md §4). Kept for one release for that copy; until
+  Phase 20.5.0 the settings window (contents/config/ConfigGeneral.qml) also
+  still writes here, and main.qml passes its changes on.
 
   "Launch at login" deliberately has no entry: its storage is systemd's
   own unit enablement, queried and changed by contents/ui/DaemonAutostart.qml.
@@ -21,7 +24,7 @@
     </entry>
 
     <!-- Unused since the themes carry their own opacity (Phase 20.1.0);
-         kept so 20.3.0 can turn a stored value into Glass or Frosted. The
+         SettingsStore.qml turns a stored value into Glass or Frosted. The
          percent is OPACITY. -->
     <entry name="transparencyEnabled" type="Bool">
       <default>true</default>

@@ -211,7 +211,7 @@ Item {
     }
 
     function maybeChime(targetDb) {
-        // The settings' master toggle (main.xml chimeEnabled, via
+        // The settings' master toggle (chimeEnabled, via
         // VolumeSettings). Checked first so an off toggle spawns no
         // devialet-chime process at all.
         if (!root.volumeSettings.chimeEnabled) return;
