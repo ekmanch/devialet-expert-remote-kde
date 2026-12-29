@@ -29,6 +29,8 @@ Item {
     property color fill: "transparent"
     // 1 px line inside the edge; transparent = none.
     property color ring: "transparent"
+    // Focus outline along the inside edge instead of outside.
+    property bool focusInside: false
     property bool autoRepeat: false
     // A toggle, for screen readers. "checked" is the owner's state: a click
     // only asks for a change, through clicked().
@@ -91,6 +93,7 @@ Item {
             objectName: "focusRing"
             colors: root.colors
             controlRadius: root.radius
+            inside: root.focusInside
             visible: button.visualFocus
         }
     }
