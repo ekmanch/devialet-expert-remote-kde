@@ -80,6 +80,18 @@ QtObject {
         return " --tick " + (tick % root.chimeSlots);
     }
 
+    // A limit changed and then stayed put for a moment. main.qml moves the
+    // amp's volume into the limits on this, so the amp does not follow every
+    // click of a settings stepper. Longer than the pause between two clicks,
+    // and than the 300 ms before a held button repeats.
+    signal limitsSettled()
+    readonly property Timer _limitPause: Timer {
+        interval: 800
+        onTriggered: root.limitsSettled()
+    }
+    onFloorDbChanged: root._limitPause.restart()
+    onHardLimitDbChanged: root._limitPause.restart()
+
     // Reads floorDb/hardLimitDb live on every call (never a cached local),
     // so a binding that calls this re-evaluates when a setting changes.
     function clamp(db) {

@@ -85,14 +85,9 @@ PlasmoidItem {
         chimePinnedThemePath: soundThemes.pathFor(settingsStore.chimePinnedTheme)
         soundThemes: soundThemes
 
-        // One change can move floor and hard limit in the same tick as
-        // two separate signals; a direct call would clamp against one new
-        // and one stale value. Qt.callLater dedupes calls to the same
-        // function value within one event-loop turn, so pass the bare
-        // function (a lambda is a new closure each time and would not
-        // dedupe) to get exactly one settled check.
-        onFloorDbChanged: Qt.callLater(root.applyImmediateClamp)
-        onHardLimitDbChanged: Qt.callLater(root.applyImmediateClamp)
+        // Not on each change of a limit: the amp would follow every click
+        // of a stepper, and floor and hard limit change one after the other.
+        onLimitsSettled: root.applyImmediateClamp()
     }
 
     // Widget-side theme-id -> file resolver, the same SoundThemes.qml the
@@ -134,8 +129,8 @@ PlasmoidItem {
         }
     }
 
-    // Clamp the connected amp's volume into [floorDb, hardLimitDb] at once
-    // when a settings change leaves it outside, in both directions. Only
+    // Clamp the connected amp's volume into [floorDb, hardLimitDb] when a
+    // settings change leaves it outside, in both directions. Only
     // the current AmpIp is touched. Same two steps as every volume call
     // site: devialet-ctl, then notifyVolume() for the optimistic mirror
     // (the daemon never sends UDP itself).
