@@ -230,11 +230,91 @@ TestCase {
             compare([part("generalTab").visible, part("volumeTab").visible, part("feedbackTab").visible].indexOf(true), index);
             for (const other of view.tabs) {
                 const tab = part("settingsTab:" + other);
-                compare(findChild(tab, "tabUnderline").visible, other === name);
                 compare(findChild(tab, "tabLabel").font.weight, other === name ? Font.DemiBold : Font.Medium);
                 compare(tab.fill.a, 0, "no background, hovered or not");
             }
+            compare(place(part("tabUnderline")), [39.5 + 94 * index, 70, 53, 2].join(" "));
+            compare(view.shown, index, "at once");
         }
+    }
+
+    // Every position of a slide, from the start on.
+    function recordSlide() {
+        const seen = [];
+        view.shownChanged.connect(() => seen.push({ shown: view.shown,
+            pages: ["generalTab", "volumeTab", "feedbackTab"].map(name => part(name).visible ? part(name).x : null),
+            underline: part("tabUnderline").x,
+            still: ["settingsBack", "settingsTab:General", "restoreDefaults", "githubLink"].map(name => place(part(name))).join() }));
+        return seen;
+    }
+
+    function test_side_scroll_slides_data() {
+        return [{ tag: "to the right", from: 0, wheel: -120, to: 1 }, { tag: "to the left", from: 2, wheel: 120, to: 1 }];
+    }
+    function test_side_scroll_slides(data) {
+        view.animate = true;
+        view.tab = data.from;
+        const seen = recordSlide();
+        mouseWheel(view, 280, 90, data.wheel, 0);
+        compare(view.tab, data.to);
+        // Exactly: tryCompare() takes 0.99999 for 1, a frame early.
+        tryVerify(() => view.shown === data.to, 1000);
+        const between = seen.filter(step => step.shown !== data.from && step.shown !== data.to);
+        verify(between.length > 2, "moved in steps");
+        let last = data.from;
+        for (const step of between) {
+            verify((step.shown - last) * (data.to - data.from) > 0, "one way, without a bounce");
+            last = step.shown;
+            // Side by side, the new one from the side scrolled to.
+            fuzzyCompare(step.pages[data.from], (data.from - step.shown) * 320, 1);
+            fuzzyCompare(step.pages[data.to] - step.pages[data.from], (data.to - data.from) * 320, 0.01);
+            fuzzyCompare(step.underline, 39.5 + 94 * step.shown, 0.01);
+            compare(step.still, seen[0].still);
+        }
+        compare(["generalTab", "volumeTab", "feedbackTab"].filter(name => part(name).visible), ["volumeTab"]);
+        compare(part("volumeTab").x, 0);
+        verify(part("settingsTabs").clip);
+    }
+
+    function test_no_slide_past_the_ends_or_without_animations() {
+        view.animate = true;
+        const seen = recordSlide();
+        mouseWheel(view, 280, 90, 120, 0);
+        wait(100);
+        compare(seen.length, 0);
+        view.animate = false;
+        mouseWheel(view, 280, 90, -120, 0);
+        compare(view.shown, 1);
+        // Turned off, or the flyout hidden, on the way.
+        view.animate = true;
+        mouseWheel(view, 280, 90, -120, 0);
+        verify(view.shown < 2);
+        view.animate = false;
+        compare(view.shown, 2);
+    }
+
+    function test_a_click_ends_a_slide() {
+        view.animate = true;
+        mouseWheel(view, 280, 90, -120, 0);
+        mouseClick(button("settingsTab:Feedback"));
+        compare([view.tab, view.shown], [2, 2]);
+        wait(250);
+        compare(view.shown, 2);
+    }
+
+    function test_moving_rows_take_no_input() {
+        view.animate = true;
+        part("showVolumeToggle").focusFromKeyboard();
+        mouseWheel(view, 280, 90, -120, 0);
+        verify(view.shown < 1);
+        const before = JSON.stringify(store._valid);
+        keyClick(Qt.Key_Space);
+        mouseClick(view, 286, 153);
+        verify(view.shown < 1, "still on its way");
+        compare(JSON.stringify(store._valid), before);
+        tryVerify(() => view.shown === 1);
+        mouseClick(stepper("floorStepper", "stepUp"));
+        compare(store.volumeFloorDb, -49);
     }
 
     function test_side_scroll_switches_tabs() {

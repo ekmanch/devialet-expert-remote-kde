@@ -37,7 +37,37 @@ Item {
 
     readonly property var tabs: ["General", "Volume", "Feedback"]
     property int tab: 0
+    // Where the rows and the underline are, in tabs: between two of them
+    // during a slide, otherwise the same as tab.
+    property real shown: 0
     property bool confirming: false
+
+    // At once, for a click and the keyboard; also ends a slide on its way.
+    onTabChanged: {
+        slide.stop();
+        view.shown = view.tab;
+    }
+    // Side-scrolling: slides from wherever the rows are now.
+    function slideBy(direction) {
+        const from = view.shown;
+        const to = Math.max(0, Math.min(view.tabs.length - 1, view.tab + direction));
+        if (to === view.tab) return;
+        view.tab = to;
+        if (!view.animate) return;
+        slide.from = from;
+        slide.to = to;
+        slide.start();
+    }
+    // Not scaled by Plasma's animation speed, like the switches: at its
+    // faster settings nothing would be left to see.
+    NumberAnimation {
+        id: slide
+        target: view
+        property: "shown"
+        duration: 200
+        easing.type: Easing.OutCubic
+    }
+    onAnimateChanged: if (!view.animate) slide.complete()
 
     readonly property bool listOpen: themePicker.listOpen || iconPicker.listOpen || stepPicker.listOpen
         || sourcePicker.listOpen || soundThemePicker.listOpen
@@ -240,9 +270,19 @@ Item {
     component Tab: Item {
         id: page
         required property int position
-        visible: view.tab === page.position
+        readonly property bool chosen: view.tab === page.position
+        // On whole device pixels, so that text and lines stay sharp.
+        x: Math.round((page.position - view.shown) * view.width * Screen.devicePixelRatio) / Screen.devicePixelRatio
+        visible: Math.abs(page.position - view.shown) < 1
         width: view.width
         height: view.height
+
+        // Keys must not reach a control that is sliding out.
+        onChosenChanged: {
+            if (page.chosen) return;
+            for (let item = view.Window.activeFocusItem; item; item = item.parent)
+                if (item === page) view.forceActiveFocus();
+        }
     }
 
     component Picker: SettingsPicker {
@@ -272,6 +312,8 @@ Item {
         objectName: "settingsTabs"
         anchors.fill: parent
         visible: !view.confirming
+        // The rows end at the flyout's edges while they slide.
+        clip: true
 
         // ---- tabs ----
         Repeater {
@@ -307,18 +349,17 @@ Item {
                     font.weight: tabButton.chosen ? Font.DemiBold : Font.Medium
                     color: tabButton.chosen || tabButton.hovered ? view.colors.ink : view.colors.secondary
                 }
-
-                Rectangle {
-                    objectName: "tabUnderline"
-                    visible: tabButton.chosen
-                    x: 20.5
-                    y: 29
-                    width: 53
-                    height: 2
-                    radius: 1
-                    color: view.colors.tabUnderline
-                }
             }
+        }
+
+        Rectangle {
+            objectName: "tabUnderline"
+            x: 39.5 + 94 * view.shown
+            y: 70
+            width: 53
+            height: 2
+            radius: 1
+            color: view.colors.tabUnderline
         }
 
         // ---- General ----
@@ -591,6 +632,15 @@ Item {
             }
         }
 
+        // No hover and no clicks on rows that are moving.
+        MouseArea {
+            visible: slide.running
+            y: 74
+            width: parent.width
+            height: 131
+            hoverEnabled: true
+        }
+
         // ---- footer ----
         Divider { y: 205 }
 
@@ -685,7 +735,7 @@ Item {
     // ---- side-scrolling between the tabs ----
     SideScroll {
         id: sideScroll
-        onStep: direction => view.tab = Math.max(0, Math.min(view.tabs.length - 1, view.tab + direction))
+        onStep: direction => view.slideBy(direction)
     }
     // Above everything, for the wheel alone. Takes the vertical one too, so
     // nothing below it reacts to that.
