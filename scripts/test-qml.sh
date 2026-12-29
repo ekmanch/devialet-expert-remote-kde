@@ -37,12 +37,14 @@ exec dbus-run-session --config-file="$REPO/tests/qml/session-bus.conf" -- bash -
     # ever run here, on this private bus).
     python3 "$repo/tests/qml/fakeportal.py" >/dev/null 2>&1 &
     portal=$!
-    # tst_SettingsStore.qml writes its settings files here (TempLocation).
+    # tst_SettingsStore.qml writes its settings files here (TempLocation),
+    # damaged ones through XMLHttpRequest, which the two switches allow.
     tmp=$(mktemp -d)
     trap "kill $fake $portal 2>/dev/null; wait $fake $portal 2>/dev/null; rm -rf \"$tmp\"" EXIT
     gdbus wait --session --timeout 10 com.ekmanch.DevialetRemote
     gdbus wait --session --timeout 10 org.freedesktop.portal.Desktop
-    TMPDIR=$tmp QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen \
+    TMPDIR=$tmp QML_XHR_ALLOW_FILE_WRITE=1 QML_XHR_ALLOW_FILE_READ=1 \
+    QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen \
     QT_QUICK_CONTROLS_STYLE=org.kde.desktop \
         "$runner" -input "$repo/tests/qml" "$@"
 ' _ "$REPO" "$QMLTESTRUNNER" "$@"

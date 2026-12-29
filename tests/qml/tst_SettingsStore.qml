@@ -44,6 +44,18 @@ TestCase {
         file.destroy();
         wait(0);
     }
+    function writeText(text) {
+        const request = new XMLHttpRequest();
+        request.open("PUT", tc.location);
+        request.send(text);
+        tryCompare(request, "readyState", XMLHttpRequest.DONE);
+        // Without QML_XHR_ALLOW_FILE_WRITE=1 nothing is written.
+        const check = new XMLHttpRequest();
+        check.open("GET", tc.location);
+        check.send();
+        tryCompare(check, "readyState", XMLHttpRequest.DONE);
+        compare(check.responseText, text);
+    }
     function readFile(key) {
         const file = createTemporaryObject(fileComponent, tc);
         return file.value(key);
@@ -113,6 +125,33 @@ TestCase {
         writeFile({ hardLimitDb: "-20" });
         const store = started({ theme: "light", hardLimitDb: -5 });
         checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -20 }));
+    }
+
+    // Counts as no file: the settings come from the old storage once more,
+    // and the file is a proper one afterwards.
+    function test_file_without_our_settings_data() {
+        return [
+            { tag: "empty", text: "" },
+            { tag: "not a settings file", text: "}{ hello\n[General\ntheme\n" },
+            { tag: "a setting we do not know", text: "[General]\ncolour=red\n" },
+            { tag: "our setting in another group", text: "[Old]\ntheme=glass\n" }
+        ];
+    }
+    function test_file_without_our_settings(data) {
+        writeText(data.text);
+        const first = storeComponent.createObject(tc);
+        first.start(Object.assign({}, tc.oldDefaults, tc.changed));
+        checkValues(first, tc.changed);
+        first.destroy();
+        wait(0);
+        checkValues(started({}), tc.changed);
+    }
+
+    // The settings that can still be read are kept.
+    function test_broken_line_keeps_the_other_settings() {
+        writeText("[General]\nhardLimitDb=-20\n}{ hello\ntheme=glass\n");
+        const store = started(tc.changed);
+        checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -20, theme: "glass" }));
     }
 
     function test_bad_value_data() {
