@@ -179,6 +179,16 @@ TestCase {
         compare(bad, 0);
     }
 
+    // Readers go from the old values to the new ones, with nothing between.
+    function test_a_write_is_one_change() {
+        const store = started({ volumeFloorDb: -90, hardLimitDb: -60, startupVolumeDb: -70 });
+        const seen = [];
+        store.volumeFloorDbChanged.connect(() => seen.push(store.volumeFloorDb));
+        store.write(store.defaults);
+        compare(seen, [-50]);
+        checkValues(store, store.defaults);
+    }
+
     function test_unknown_keys_are_not_stored() {
         const store = started({});
         store.write({ transparencyPercent: 30, theme: "glass" });

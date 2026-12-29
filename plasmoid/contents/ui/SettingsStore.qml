@@ -39,7 +39,10 @@ QtObject {
     readonly property real minDb: -96
     readonly property real maxDb: 0
 
-    readonly property var _valid: store.validated(store._stored())
+    // The new settings while write() puts them into the file one by one, so
+    // that readers see a write as one change. Otherwise null.
+    property var _writing: null
+    readonly property var _valid: store._writing ?? store.validated(store._stored())
     readonly property string theme: store._valid.theme
     readonly property string panelIconStyle: store._valid.panelIconStyle
     readonly property bool panelIconShowVolume: store._valid.panelIconShowVolume
@@ -109,7 +112,9 @@ QtObject {
         for (const key in store.defaults)
             if (changes[key] !== undefined) next[key] = changes[key];
         const valid = store.validated(next);
+        store._writing = valid;
         for (const key in valid) store._file[key] = valid[key];
+        store._writing = null;
     }
 
     // Call once at startup, with the widget's old Plasma storage. Also
