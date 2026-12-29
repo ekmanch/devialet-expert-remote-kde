@@ -30,6 +30,10 @@ Item {
     // 1 px line inside the edge; transparent = none.
     property color ring: "transparent"
     property bool autoRepeat: false
+    // A toggle, for screen readers. "checked" is the owner's state: a click
+    // only asks for a change, through clicked().
+    property bool checkable: false
+    property bool checked: false
 
     readonly property alias hovered: button.hovered
     readonly property alias down: button.down
@@ -65,9 +69,16 @@ Item {
         autoRepeat: root.autoRepeat
         autoRepeatDelay: 300
         autoRepeatInterval: 100
+        checkable: root.checkable
+        checked: root.checked
         Accessible.name: root.text
         Accessible.description: root.description
-        onClicked: root.clicked()
+        onClicked: {
+            root.clicked();
+            // Qt has flipped it by itself; follow the owner's state again,
+            // also when the command did not go out.
+            button.checked = Qt.binding(() => root.checked);
+        }
 
         // Holding the key repeats only where holding the mouse button does.
         function keyClick(event) {

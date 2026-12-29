@@ -53,6 +53,8 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **Not responding: power opens a choice instead of toggling.** The daemon keeps the last known power state of a silent amp, so a toggle would be a guess. The power button opens Power on / Power off, the choice is sent blind, and "Power on requested" stays under "Not responding" until the amp answers or another one is chosen (`powerRequest`). It does not read "Powering on…", because nothing says the amp heard it.
 
+**The mute button is a toggle that shows the state, not the action** (the owner's call on 2026-12-29; until then it switched between "Mute" and "Unmute"). It always reads "Mute" with the crossed-out speaker. While muted, the icon, the label and a 1 px outline inside the edge take `muteOn`; hover and press only change the background. Without an answering amp that is on it is the plain dimmed "Mute", whatever the last known state was. Screen readers get a checkable button, checked while muted. The checked state always follows `PendingAmpState.muted`: Qt flips a checkable button by itself on a click, so `FlyoutButton.qml` binds it again after each one.
+
 **The hard volume limit is enforced in the protocol crate.** The volume constructor clamps to the configured hard limit itself (`hard_limit_db`), so no caller can bypass it; QML range limiting is a convenience, not the safety. The floor is UI-only and never reaches the wire. A limit change clamps the amp at once, in one command.
 
 **Every source switch sends the startup volume** (gotcha #5), so no casual gesture is bound to cycling sources.
@@ -79,7 +81,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **No `Qt.AlignBaseline` in a row with a child whose text or font can change at runtime.** The shared baseline moves with that child's metrics and drags its static siblings by a pixel or two; it happened three times (the since-removed hover tooltip, toast). Use `Qt.AlignVCenter` on every child and pin the row's `Layout.preferredHeight` to the tallest child's measured implicit height across all its states. Measure it each time; a borrowed number left a 1 px shift.
 
-**Size elements that change content to their worst case.** Buttons whose label or icon changes, and readouts that swap between a number and a word, get a fixed size so nothing beside them moves.
+**Size elements that change content to their worst case.** Buttons whose label or icon changes, and readouts that swap between a number and a word, get a fixed size so nothing beside them moves. The same holds inside a control: no icon or text may visibly move when a button is pressed. Give them fixed positions that do not depend on the label's width, and show a state by colour, not by another label, icon or font weight (`MuteButton.qml`).
 
 **Executable-engine command strings come from a small, fixed set.** The engine is shared by all of plasmashell, and every never-seen command string adds a key to every executable DataSource's property map and rebuilds its metaobject, a cost that grows until the shell restarts (a chime with a growing `--tick N` drove the UI thread to ~95 % CPU). Never put counters, timestamps or measured values in a command string: wrap counters at a measured bound (`--tick k`, k < 16), let the program fetch per-call data itself, or keep the value space small (one string per volume step). Count the distinct strings a new `connectSource()` call can produce and say so in a comment.
 
@@ -95,7 +97,7 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 Follow system / Light / Dark / Glass / Frosted (kcfg `theme`, default `system`; Follow system picks Light or Dark only, an unknown value paints Dark). Design record of the first light theme: `docs/context-on-light-theme-arc-phase-17.md`.
 
-**The flyout has its own four palettes** (Phase 20.1.0). `FlyoutPalette.qml` is the token type, `FlyoutPaletteLight/Dark/Glass/Frosted.qml` assign the values of the design's Foundations page, token for token. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°. The flyout is a fixed 320 × 243 with every position fixed, so nothing moves with the digits, the state or Mute/Unmute.
+**The flyout has its own four palettes** (Phase 20.1.0). `FlyoutPalette.qml` is the token type, `FlyoutPaletteLight/Dark/Glass/Frosted.qml` assign the values of the design's Foundations page, token for token. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°. The flyout is a fixed 320 × 243 with every position fixed, so nothing moves with the digits, the state or a mute.
 
 **The amplifier list and the source list fill the flyout on the theme's own background** in all four themes, decided after trying opaque ones on the desktop (2026-12-29). They paint nothing behind their rows; `FlyoutContent.qml` hides what they cover instead: the amplifier list everything below the header, the source list everything above the divider. The Source row stays and closes its list again.
 

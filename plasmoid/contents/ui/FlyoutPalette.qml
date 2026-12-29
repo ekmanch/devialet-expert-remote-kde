@@ -63,6 +63,8 @@ QtObject {
     // Device, gear, source row, menu rows.
     required property color menuHover
     required property color mutePress
+    // Mute button while muted: icon, label and outline.
+    required property color muteOn
     required property color stepPress
     // Settings view only: switches that are on, stepper values (ink in Light), play.
     required property color settingsAccent

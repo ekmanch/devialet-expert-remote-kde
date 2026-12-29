@@ -39,6 +39,7 @@ FlyoutPalette {
     controlHover: "#0c131825"
     menuHover: "#0c131825"
     mutePress: "#1f191c20"
+    muteOn: "#f3a257"
     stepPress: "#24191c20"
     settingsAccent: "#f3a257"
 }

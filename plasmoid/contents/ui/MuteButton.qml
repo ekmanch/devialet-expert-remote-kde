@@ -1,12 +1,9 @@
-// The mute button, right of the volume.
+// The mute toggle, right of the volume.
 //
-// It shows the ACTION a click performs, like its label: "Mute" with the
-// crossed-out speaker while audible, "Unmute" with the speaker and waves
-// while muted. The OSD is not interactive and shows the STATE instead
-// (VolumeToast.qml).
-//
-// Sized for "Unmute" in both states and filled from the right, so neither the
-// button nor its text's right edge moves when the label changes.
+// It shows the STATE, not the action a click performs: always "Mute" with the
+// crossed-out speaker, plain while the sound is on, in muteOn with an outline
+// while muted. Only colours change, so nothing in it can move
+// (docs/DESIGN.md §3).
 
 pragma ComponentBehavior: Bound
 
@@ -17,36 +14,40 @@ FlyoutButton {
     objectName: "muteButton"
 
     // "available" is the power gate (known-gotchas #10): the amp drops commands
-    // unless it is on. The label keeps its last-known text, dimmed.
+    // unless it is on.
     required property bool muted
 
-    width: 96
+    // The last known state of an unavailable amp is not shown.
+    readonly property bool on: muteButton.available && muteButton.muted
+    readonly property color contentColor: muteButton.on ? muteButton.colors.muteOn : muteButton.colors.ink
+
+    width: 78
     height: 36
     opacity: muteButton.available ? 1.0 : muteButton.theme.unavailableOpacity
-    text: muteButton.muted ? "Unmute" : "Mute"
+    text: "Mute"
+    checkable: true
+    checked: muteButton.on
     fill: muteButton.down ? muteButton.colors.mutePress
         : muteButton.hovered ? muteButton.colors.controlHover : "transparent"
+    ring: muteButton.on ? muteButton.colors.muteOn : "transparent"
 
     LucideIcon {
         objectName: "muteIcon"
-        x: muteLabel.x - 7 - 18
+        x: 10
         y: 9
-        glyph: muteButton.muted ? "volume-2" : "volume-x"
+        glyph: "volume-x"
         size: 18
-        color: muteButton.colors.ink
+        color: muteButton.contentColor
     }
 
     FlyoutLabel {
-        id: muteLabel
         objectName: "muteLabel"
         theme: muteButton.theme
-        // Whole half-pixels: the text and the icon left of it stay sharp.
-        x: Math.round((muteButton.width - 10 - muteLabel.implicitWidth) * 2) / 2
+        x: 35
         boxY: 9
         boxHeight: 18
         text: muteButton.text
         font.pixelSize: 14
-        font.weight: muteButton.muted ? Font.DemiBold : Font.Medium
-        color: muteButton.colors.ink
+        color: muteButton.contentColor
     }
 }

@@ -174,7 +174,7 @@ TestCase {
 
     function test_fixed_places() {
         const names = { deviceButton: "8 13 214 36", settingsButton: "239 13 34 36", powerButton: "274 13 36 36",
-            muteButton: "212 71 96 36", volumeBlock: "16 125 288 42", volumeTrack: "65 144 190 4",
+            muteButton: "230 71 78 36", volumeBlock: "16 125 288 42", volumeTrack: "65 144 190 4",
             sourceDivider: "16 182 288 1", sourceRow: "8 193 304 36" };
         const check = when => {
             compare(flyout.implicitWidth, 320, when);
@@ -206,12 +206,103 @@ TestCase {
             compare(part("dbValueLabel").text, "−" + (-db) + ".0");
             fuzzyCompare(unit.x, x, 0.01, db);
         }
-        const mute = part("muteLabel");
-        const right = () => mute.mapToItem(flyout, mute.width, 0).x;
-        const audible = right();
+    }
+
+    // ---- the mute button
+
+    // What may never change: text, icon and every position.
+    function muteLayout() {
+        const label = part("muteLabel");
+        return [label.text, label.font.pixelSize, label.font.weight, part("muteIcon").glyph,
+            place(part("muteButton")), place(part("muteIcon")), place(label)].join(" | ");
+    }
+    // Everything painted in a colour, except the background.
+    function checkMuteColours(muted, when) {
+        const palette = themes.flyoutPalette;
+        const colour = muted ? palette.muteOn : palette.ink;
+        verify(Qt.colorEqual(part("muteLabel").color, colour), "label, " + when);
+        verify(Qt.colorEqual(part("muteIcon").color, colour), "icon, " + when);
+        verify(Qt.colorEqual(part("muteButton").ring, muted ? palette.muteOn : "transparent"), "outline, " + when);
+    }
+
+    function test_mute_changes_only_colours_data() {
+        return [{ tag: "dark", muteOn: "#f1cd9e" }, { tag: "light", muteOn: "#f3a257" },
+            { tag: "glass", muteOn: "#f1cd9e" }, { tag: "frosted", muteOn: "#f1cd9e" }];
+    }
+    function test_mute_changes_only_colours(data) {
+        themes.mode = data.tag;
+        verify(Qt.colorEqual(themes.flyoutPalette.muteOn, data.muteOn));
+        const layout = muteLayout();
+        compare(part("muteLabel").text, "Mute");
+        compare(part("muteLabel").font.weight, Font.Medium);
+        compare(part("muteIcon").glyph, "volume-x");
+        compare(place(part("muteIcon")), "240 80 18 18");
+        compare(part("muteLabel").mapToItem(flyout, 0, 0).x, 265);
+        verify(!part("muteLabel").truncated);
+        checkMuteColours(false, "sound on");
         pending.muted = true;
-        compare(mute.text, "Unmute");
-        fuzzyCompare(right(), audible, 0.5);
+        compare(muteLayout(), layout);
+        checkMuteColours(true, "muted");
+    }
+
+    function test_mute_hover_and_press_change_only_the_background_data() {
+        return [{ tag: "sound on", muted: false }, { tag: "muted", muted: true }];
+    }
+    function test_mute_hover_and_press_change_only_the_background(data) {
+        pending.muted = data.muted;
+        const mute = part("muteButton");
+        const layout = muteLayout();
+        const check = (fill, when) => {
+            verify(Qt.colorEqual(mute.fill, fill), "background, " + when);
+            compare(muteLayout(), layout, when);
+            checkMuteColours(data.muted, when);
+        };
+        mouseMove(flyout, 160, 240);
+        check("transparent", "at rest");
+        mouseMove(mute, 40, 18);
+        check(themes.flyoutPalette.controlHover, "hovered");
+        mousePress(mute, 40, 18);
+        check(themes.flyoutPalette.mutePress, "pressed");
+        // Let go outside: no click.
+        mouseMove(flyout, 160, 240);
+        mouseRelease(flyout, 160, 240);
+        check("transparent", "left");
+        compare(flyout.sent, []);
+    }
+
+    function test_unavailable_mute_is_plain_data() {
+        return [{ tag: "standby", power: "Off", online: true }, { tag: "booting", power: "Booting", online: true },
+            { tag: "not responding", power: "On", online: false }, { tag: "no amp" }];
+    }
+    function test_unavailable_mute_is_plain(data) {
+        const layout = muteLayout();
+        if (data.power) setAmp(data.power, data.online); else setNoAmp();
+        pending.muted = true;
+        compare(muteLayout(), layout);
+        checkMuteColours(false, data.tag);
+        fuzzyCompare(part("muteButton").opacity, 0.48, 1e-9);
+        verify(!button("muteButton").checked);
+    }
+
+    // What a screen reader is told. The state is the pending one, never the
+    // button's own.
+    function test_mute_is_a_toggle() {
+        const mute = button("muteButton");
+        compare(mute.Accessible.name, "Mute");
+        verify(mute.checkable && !mute.checked);
+        mouseClick(mute);
+        compare(flyout.sent, ["mute on"]);
+        verify(pending.muted && mute.checked);
+        // The amp's answer, or a mute from elsewhere.
+        pending.muted = false;
+        verify(!mute.checked);
+        pending.muted = true;
+        verify(mute.checked);
+        // Held at one value from outside, it does not flip with the click.
+        part("muteButton").checked = true;
+        mouseClick(mute);
+        verify(mute.checked);
+        verify(!button("volumeUpButton").checkable);
     }
 
     // The thumb's centre runs the whole track, 65 to 255.

@@ -819,7 +819,7 @@ Item {
         MuteButton {
             id: muteButton
             visible: controls.volumeShown
-            x: 212
+            x: 230
             y: 71
             theme: root.theme
             colors: root.colors
