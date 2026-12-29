@@ -102,8 +102,8 @@ TestCase {
     }
 
     function test_every_icon_loads_data() {
-        return ["arrow-left", "cable", "check", "check-light", "chevron-down", "circle-alert",
-                "minus", "play", "plus", "power", "power-bold", "settings", "volume-x"].map(n => ({ tag: n }));
+        return ["arrow-left", "arrow-up-right", "cable", "check", "check-light", "chevron-down", "circle-alert",
+                "minus", "minus-bold", "play", "plus", "plus-bold", "power", "power-bold", "settings", "volume-x"].map(n => ({ tag: n }));
     }
     function test_every_icon_loads(data) {
         const icon = createTemporaryObject(iconComponent, tc, { glyph: data.tag });
