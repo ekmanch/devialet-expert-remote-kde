@@ -4,8 +4,8 @@
 //
 // Root-anchored in main.qml and forwarded (main.qml -> CompactRepresentation
 // -> FlyoutPopup -> FlyoutContent, and CompactRepresentation -> VolumeToast),
-// because the flyout and the OSD must never disagree about the theme
-// (docs/DESIGN.md §3).
+// so that the OSD has the flyout's theme unless the settings file gives it
+// one of its own (docs/DESIGN.md §6).
 
 import QtQuick
 
@@ -24,8 +24,11 @@ QtObject {
     // SettingsStore.accents: the user's own accent for some of the themes.
     property var accents: ({})
 
-    // Harness-only: when non-empty (any `mode` value), wins over `mode`, so
-    // captures can pin a theme without writing KConfig. Set through
+    // SettingsStore.osdTheme: the OSD's own theme, "" to follow the flyout's.
+    property string osdTheme: ""
+
+    // Harness-only: when non-empty (any `mode` value), wins over `mode` and
+    // `osdTheme`, so captures can pin a theme without writing KConfig. Set through
     // FlyoutContent.themeOverride (a Harness1.UiState key); the harness
     // clears it on teardown so it never outlives a run.
     property string harnessOverride: ""
@@ -36,6 +39,9 @@ QtObject {
         if (ts.effectiveMode === "system") return ts.systemDark ? "dark" : "light";
         return ts._flyoutPalettes[ts.effectiveMode] !== undefined ? ts.effectiveMode : "dark";
     }
+
+    readonly property string resolvedOsdTheme:
+        ts.osdTheme !== "" && ts.harnessOverride === "" ? ts.osdTheme : ts.resolvedTheme
 
     readonly property var _flyoutPalettes: ({ light: ts._light, dark: ts._dark, glass: ts._glass, frosted: ts._frosted })
     readonly property FlyoutPalette _light: FlyoutPaletteLight { customAccent: ts.accents.light ?? "" }
@@ -50,15 +56,17 @@ QtObject {
     property bool _started: false
     onEffectiveModeChanged: if (ts._started) ts.logState()
     onResolvedThemeChanged: if (ts._started) ts.logState()
+    onResolvedOsdThemeChanged: if (ts._started) ts.logState()
     Component.onCompleted: {
         ts._started = true;
         ts.logState();
     }
     function logState() {
         console.log("[ThemeSettings] mode", ts.mode, "effective", ts.effectiveMode,
-                    "systemDark", ts.systemDark, "resolvedTheme", ts.resolvedTheme);
+                    "systemDark", ts.systemDark, "resolvedTheme", ts.resolvedTheme,
+                    "resolvedOsdTheme", ts.resolvedOsdTheme);
     }
 
-    // The flyout's and the OSD's.
     readonly property FlyoutPalette flyoutPalette: ts._flyoutPalettes[ts.resolvedTheme]
+    readonly property FlyoutPalette osdPalette: ts._flyoutPalettes[ts.resolvedOsdTheme]
 }

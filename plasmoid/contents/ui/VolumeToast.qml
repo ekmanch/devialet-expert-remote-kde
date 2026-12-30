@@ -72,7 +72,7 @@ PlasmaCore.Dialog {
             id: card
             anchors.fill: parent
             theme: toast.theme
-            colors: toast.themeSettings.flyoutPalette
+            colors: toast.themeSettings.osdPalette
             volumeDb: toast.volumeDb
             fraction: toast.fraction
             muted: toast.muted

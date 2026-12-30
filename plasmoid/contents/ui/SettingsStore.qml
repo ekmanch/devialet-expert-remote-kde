@@ -84,6 +84,17 @@ QtObject {
         store.accents = found;
     }
 
+    // The OSD's own theme, or "" to follow the flyout's. Hidden and kept in
+    // the file like the accents: `osdTheme`, one of the four themes.
+    property string osdTheme: ""
+    function _readOsdTheme() {
+        const raw = store._file.value("osdTheme");
+        const text = String(raw ?? "").trim().toLowerCase();
+        const known = ["light", "dark", "glass", "frosted"].includes(text);
+        if (raw !== undefined && !known) console.warn("[SettingsStore] osdTheme is not light, dark, glass or frosted:", raw);
+        store.osdTheme = known ? text : "";
+    }
+
     // The tests point this at a file of their own.
     property url location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/devialet-expert-remote.conf"
 
@@ -147,6 +158,7 @@ QtObject {
     // from it.
     function start(old) {
         store._readAccents();
+        store._readOsdTheme();
         const keys = Object.keys(store.defaults);
         // Before Settings writes its defaults, about half a second from
         // now. A file with none of our keys, such as one that cannot be

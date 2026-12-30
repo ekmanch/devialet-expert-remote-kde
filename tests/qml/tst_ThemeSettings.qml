@@ -29,6 +29,7 @@ TestCase {
         settings.harnessOverride = "";
         settings.systemDark = true;
         settings.accents = {};
+        settings.osdTheme = "";
     }
 
     function test_resolution_data() {
@@ -58,6 +59,33 @@ TestCase {
         compare(settings.resolvedTheme, "glass");
         settings.harnessOverride = "";
         compare(settings.resolvedTheme, "light");
+    }
+
+    // The OSD follows the flyout unless it has a theme of its own.
+    function test_osd_theme() {
+        settings.mode = "system";
+        settings.systemDark = false;
+        compare(settings.resolvedOsdTheme, "light");
+        compare(settings.osdPalette, settings.flyoutPalette);
+        settings.mode = "frosted";
+        compare(settings.osdPalette, settings.flyoutPalette);
+
+        settings.accents = { glass: "#123456", frosted: "#654321" };
+        for (const theme of ["light", "dark", "glass", "frosted"]) {
+            settings.osdTheme = theme;
+            compare(settings.resolvedOsdTheme, theme);
+            compare(settings.resolvedTheme, "frosted");
+            compare(settings.osdPalette.surfaceTop, ({ light: light, dark: dark, glass: glass, frosted: frosted })[theme].surfaceTop);
+        }
+        settings.osdTheme = "glass";
+        compare(String(settings.osdPalette.sliderFill), "#123456");
+        compare(String(settings.flyoutPalette.sliderFill), "#654321");
+        // The flyout's theme no longer matters to it.
+        settings.mode = "light";
+        compare(settings.resolvedOsdTheme, "glass");
+        // A capture pins both.
+        settings.harnessOverride = "dark";
+        compare(settings.resolvedOsdTheme, "dark");
     }
 
     // The tokens that show the accent in each theme; all others stay.
