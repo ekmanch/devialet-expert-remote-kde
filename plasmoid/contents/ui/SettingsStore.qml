@@ -147,8 +147,10 @@ QtObject {
         const old = store._valid;
         store._valid = store.validated(next);
         // Also what the validation changed.
-        store._save(Object.keys(store.defaults).filter(key =>
-            changes[key] !== undefined || store._valid[key] !== old[key]));
+        const keys = Object.keys(store.defaults).filter(key =>
+            changes[key] !== undefined || store._valid[key] !== old[key]);
+        for (const key of keys) delete store._ifMissing[key];
+        store._save(keys);
     }
 
     // ---- Saving ----
@@ -157,6 +159,11 @@ QtObject {
     // one reads the file and replaces it; what changes meanwhile goes into the
     // next one, with its latest value.
     property var _unsaved: ({})
+    // Those of them that start() did not find. Qt reads a missing quote, even
+    // in a # comment, as going on to the next one, and does not see what is in
+    // between. The command closes the quote and leaves the settings that turn
+    // up alone; then the file is read again.
+    property var _ifMissing: ({})
     // The settings the running command saves, or null.
     property var _saving: null
     // A failed save is not repeated by itself, but with the next change.
@@ -172,7 +179,8 @@ QtObject {
     function _startSaving() {
         const quoted = text => "'" + String(text).replace(/'/g, "'\\''") + "'";
         const path = decodeURIComponent(String(store.location).replace(/^file:\/\//, ""));
-        const values = Object.keys(store._unsaved).sort().map(key => " " + quoted(key + "=" + store._unsaved[key]));
+        const values = Object.keys(store._unsaved).sort().map(key =>
+            " " + quoted(key + (store._ifMissing[key] ? "?=" : "=") + store._unsaved[key]));
         store._saving = store._unsaved;
         store._unsaved = {};
         store._watchdog.restart();
@@ -188,6 +196,11 @@ QtObject {
         }
         store._saving = null;
         if (more) store._startSaving();
+        else if (!store._failed && Object.keys(store._ifMissing).length > 0) {
+            store._ifMissing = {};
+            store._file.sync();
+            store._load();
+        }
     }
     readonly property P5Support.DataSource _exec: P5Support.DataSource {
         engine: "executable"
@@ -207,32 +220,38 @@ QtObject {
         }
     }
 
+    // Everything from the file, with what is in use for a missing setting.
+    function _load() {
+        store._readAccents();
+        store._readOsdTheme();
+        const values = {};
+        for (const key in store.defaults) values[key] = store._read(key) ?? store._valid[key];
+        store._valid = store.validated(values);
+    }
+
     // Call once at startup, with the widget's old Plasma storage. Also
     // puts missing settings and, in place of bad ones, the validated values
     // into the file.
     function start(old) {
-        store._readAccents();
-        store._readOsdTheme();
+        store._load();
         const keys = Object.keys(store.defaults);
+        const missing = keys.filter(key => store._file.value(key) === undefined);
+        for (const key of missing) store._ifMissing[key] = true;
         // A file with none of our keys, such as one that cannot be parsed,
         // counts as no file.
-        if (keys.every(key => store._file.value(key) === undefined)) {
+        if (missing.length === keys.length) {
             console.log("[SettingsStore] no settings file yet, copying the settings from Plasma's storage");
             const first = {};
             for (const key of keys) first[key] = old[key] ?? store.defaults[key];
-            store.write(first);
+            store._valid = store.validated(first);
+            store._save(keys);
             store._oldOpacity = old.transparencyEnabled ? old.transparencyPercent : 100;
             store._convertOldTheme();
             return;
         }
-        const read = {};
-        for (const key of keys) read[key] = store._read(key);
-        const usable = {};
-        for (const key of keys) usable[key] = read[key] ?? store.defaults[key];
-        store._valid = store.validated(usable);
         // With nothing to repair too: the explanation of the hidden settings
         // may be missing.
-        store._save(keys.filter(key => read[key] !== store._valid[key]));
+        store._save(keys.filter(key => store._read(key) !== store._valid[key]));
     }
 
     // ---- The old opacity slider, turned into a theme on the first run ----

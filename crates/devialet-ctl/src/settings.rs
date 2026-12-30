@@ -1,14 +1,16 @@
-//! `devialet-ctl settings <file> [key=value ...]`: saves the widget's
+//! `devialet-ctl settings <file> [key=value | key?=value ...]`: saves the widget's
 //! settings. The widget reads its file with Qt but does not write it with
 //! Qt, which deletes every comment on each save (docs/DESIGN.md §4).
 //!
-//! Only the lines of the given keys change. Also puts the explanation of the
+//! Only the lines of the given keys change; `?=` only adds a missing key, as in
+//! a makefile. Also puts the explanation of the
 //! settings that are only set by hand (`HIDDEN`) into the file if it is not
 //! there. A file that needs no change is not written.
 //!
 //! The rules for reading a line are Qt's (QSettings, INI format): the last of
 //! several lines with the same key counts, `;` starts a comment, also after a
-//! value, and quotes can hold a `;`.
+//! value, and quotes can hold a `;`. A line with a `#` in front is no comment
+//! to Qt, but it sets nothing that anybody reads.
 
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -17,20 +19,20 @@ use std::path::{Path, PathBuf};
 /// Its first line is how the block is found again. The accents are each
 /// palette's `themeAccent`, and README.md shows the same lines.
 const HIDDEN: &str = "\
-; Two extras that are only set here, by hand. Remove the ; in front of a
-; setting to use it, then restart Plasma.
+# Two extras that are only set here, by hand. Remove the # in front of a
+# setting to use it, then restart Plasma.
 
-; The volume OSD's own theme: light, dark, glass or frosted.
-; Default: not set, the OSD follows the flyout's theme.
-;osdTheme=glass
+# The volume OSD's own theme: light, dark, glass or frosted.
+# Default: not set, the OSD follows the flyout's theme.
+#osdTheme=glass
 
-; The accent color of each theme: a color code such as #7FB8A4, or one of
-; steel-blue (#688AA8), periwinkle (#7688C8) and dusty-rose (#C9708C).
-; These are the defaults:
-;accentLight=#688AA8
-;accentDark=#F1CD9E
-;accentGlass=#F1CD9E
-;accentFrosted=#F1CD9E";
+# The accent color of each theme: a color code such as #7FB8A4, or one of
+# steel-blue (#688AA8), periwinkle (#7688C8) and dusty-rose (#C9708C).
+# These are the defaults:
+#accentLight=#688AA8
+#accentDark=#F1CD9E
+#accentGlass=#F1CD9E
+#accentFrosted=#F1CD9E";
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let (path, pairs) = args.split_first().ok_or("settings: no file given")?;
@@ -38,9 +40,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
     save(Path::new(path), &changes).map_err(|e| format!("could not save {path}: {e}"))
 }
 
+/// The key keeps the `?` of `?=`.
 fn parse_pair(pair: &str) -> Result<(&str, &str), String> {
-    match pair.split_once('=') {
-        Some((key, value)) if !key.is_empty() && key.bytes().all(|b| b.is_ascii_alphanumeric()) => Ok((key, value)),
+    let name = |key: &str| key.strip_suffix('?').unwrap_or(key).to_string();
+    match pair.split_once('=').map(|(k, v)| (k, name(k), v)) {
+        Some((given, key, value)) if !key.is_empty() && key.bytes().all(|b| b.is_ascii_alphanumeric()) => Ok((given, value)),
         _ => Err(format!("settings: expected key=value, got {pair:?}")),
     }
 }
@@ -89,7 +93,10 @@ fn updated(text: &str, changes: &[(&str, &str)]) -> String {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut lines: Vec<String> = text.lines().map(closed).collect();
     for (key, value) in changes {
-        set(&mut lines, key, &encoded(value));
+        let name = key.strip_suffix('?').unwrap_or(key);
+        if name == *key || find(&lines, name).is_none() {
+            set(&mut lines, name, &encoded(value));
+        }
     }
     add_hidden(&mut lines);
     lines.join("\n") + "\n"
@@ -121,7 +128,7 @@ fn add_hidden(lines: &mut Vec<String>) {
     let block: Vec<String> = HIDDEN
         .lines()
         // No example for a setting that is already in use.
-        .filter(|l| !l.strip_prefix(';').and_then(key_of).is_some_and(|key| find(lines, key).is_some()))
+        .filter(|l| !l.strip_prefix('#').and_then(key_of).is_some_and(|key| find(lines, key).is_some()))
         .map(String::from)
         .collect();
     let section = general(lines);
@@ -293,6 +300,14 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_key_is_added_and_a_hidden_one_kept() {
+        assert_eq!(
+            changed("[General]\n# my 5\" speaker\na=1\n", &[("a?", "2"), ("b?", "3")]),
+            "[General]\n# my 5\" speaker\"\na=1\nb=3\n"
+        );
+    }
+
+    #[test]
     fn values_are_written_as_qt_does() {
         assert_eq!(encoded("/tmp/a b.oga"), "/tmp/a b.oga");
         assert_eq!(encoded("/tmp/å, b;c=\"d\".oga"), "\"/tmp/å, b;c=\\\"d\\\".oga\"");
@@ -307,11 +322,11 @@ mod tests {
     #[test]
     fn the_explanation_is_added_once_and_leaves_used_settings_alone() {
         let new = updated("[General]\nosdTheme=dark\naccentGlass=#123456\n", &[]);
-        assert!(new.starts_with("[General]\nosdTheme=dark\naccentGlass=#123456\n\n; Two extras"), "{new}");
-        assert!(!new.contains(";osdTheme=") && !new.contains(";accentGlass="), "{new}");
-        assert!(new.contains(";accentDark=#F1CD9E\n"), "{new}");
-        // Used by removing the ; in place.
-        let used = updated("", &[]).replace(";osdTheme=glass", "osdTheme=glass");
+        assert!(new.starts_with("[General]\nosdTheme=dark\naccentGlass=#123456\n\n# Two extras"), "{new}");
+        assert!(!new.contains("#osdTheme=") && !new.contains("#accentGlass="), "{new}");
+        assert!(new.contains("#accentDark=#F1CD9E\n"), "{new}");
+        // Used by removing the # in place.
+        let used = updated("", &[]).replace("#osdTheme=glass", "osdTheme=glass");
         assert_eq!(updated(&used, &[]), used);
     }
 
@@ -324,16 +339,17 @@ mod tests {
             ("Frosted", include_str!("../../../plasmoid/contents/ui/FlyoutPaletteFrosted.qml")),
         ] {
             let accent = palette.split("themeAccent: \"").nth(1).and_then(|s| s.split('"').next()).unwrap();
-            assert!(HIDDEN.contains(&format!(";accent{theme}={}", accent.to_uppercase())), "{theme} is {accent}");
+            assert!(HIDDEN.contains(&format!("#accent{theme}={}", accent.to_uppercase())), "{theme} is {accent}");
         }
     }
 
     #[test]
     fn bad_arguments() {
-        for bad in ["theme", "=x", "a b=1", "[a]=1"] {
+        for bad in ["theme", "=x", "?=x", "a b=1", "[a]=1"] {
             assert!(parse_pair(bad).is_err(), "{bad}");
         }
         assert_eq!(parse_pair("f=/a=b"), Ok(("f", "/a=b")));
+        assert_eq!(parse_pair("f?=1"), Ok(("f?", "1")));
         assert!(run(&[]).is_err());
     }
 

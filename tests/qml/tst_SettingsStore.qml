@@ -375,20 +375,37 @@ TestCase {
             verify(readText().includes(comment), readText());
     }
 
+    // To Qt the quote goes on to the end of the file.
+    function test_a_lone_quote_in_a_comment_loses_nothing_data() {
+        return [
+            { tag: "above everything", before: "", hidden: "theme=glass\nhardLimitDb=-20\nosdTheme=dark\n" },
+            { tag: "in the middle", before: "theme=glass\n", hidden: "hardLimitDb=-20\nosdTheme=dark\n" }
+        ];
+    }
+    function test_a_lone_quote_in_a_comment_loses_nothing(data) {
+        writeText("[General]\n" + data.before + "# my 5\" speaker\n" + data.hidden);
+        const store = started({ theme: "light", hardLimitDb: -5 });
+        tryVerify(() => store.saved);
+        compare([store.theme, store.hardLimitDb, store.osdTheme], ["glass", -20, "dark"]);
+        verify(readText().includes("# my 5\" speaker\"\n" + data.hidden), readText());
+        const next = started({});
+        compare([next.theme, next.hardLimitDb, next.osdTheme], ["glass", -20, "dark"]);
+    }
+
     // Also with nothing to save.
     function test_the_file_explains_the_hidden_settings() {
         writeFile(tc.changed);
         const store = started({});
         tryVerify(() => store.saved);
         const text = readText();
-        for (const line of [";osdTheme=glass", ";accentLight=#688AA8", ";accentDark=#F1CD9E"])
+        for (const line of ["#osdTheme=glass", "#accentLight=#688AA8", "#accentDark=#F1CD9E"])
             verify(text.includes("\n" + line + "\n"), text);
         compare(store.osdTheme, "");
         compare(store.accents, {});
         checkValues(store, tc.changed);
 
-        // Used by removing the ; as the text says.
-        writeText(text.replace(";osdTheme=", "osdTheme=").replace(";accentDark=", "accentDark="));
+        // Used by removing the # as the text says.
+        writeText(text.replace("#osdTheme=", "osdTheme=").replace("#accentDark=", "accentDark="));
         const next = started({});
         compare(next.osdTheme, "glass");
         compare(next.accents, { dark: "#f1cd9e" });

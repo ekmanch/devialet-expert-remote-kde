@@ -210,5 +210,5 @@ Measured on 2026-12-28 with the throwaway applet in `tools/spike-flyout-20/` (Pl
 
 **`QtCore.Settings` with `location` works from plasmashell.** The widget only reads with it (section 4), through `value()`:
 - Everything from the file is text (`"false"` is truthy), and an unquoted comma makes a list. `_read()` converts, and range, an empty string and unknown names are ours to check too.
-- A line without `=` does no harm, but a missing quote hides everything up to the next one, or the end of the file. `devialet-ctl settings` closes it, so that at least the settings it writes can be read again.
+- A line without `=` does no harm, but a missing quote hides everything up to the next one, or the end of the file. That includes a `#` line, which is no comment to Qt (only `;` is), although the widget's own comments use it as most Linux files do. So `start()` saves what it does not find as `key?=value`: the command closes the quote and adds only what is really missing, and the widget reads the file again.
 - A first run is a file with none of our keys: `value(key) === undefined` for each.

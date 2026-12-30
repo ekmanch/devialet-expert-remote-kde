@@ -9,7 +9,7 @@
 //!   devialet-ctl --ip <amp-ip> mute <on|off>
 //!   devialet-ctl --ip <amp-ip> volume <db, e.g. -20.0> --hard-limit-db <db|none>
 //!   devialet-ctl --ip <amp-ip> source <status-broadcast index, 0-29> --hard-limit-db <db|none> [--startup-volume-db <db>]
-//!   devialet-ctl settings <file> [key=value ...]
+//!   devialet-ctl settings <file> [key=value | key?=value ...]
 //!
 //! `--ip` is required for the amp commands: each invocation is a fresh process with no notion of
 //! a selected amp, so the caller supplies the target every time.
@@ -121,7 +121,7 @@ fn post_switch_volume_db(args: &Args) -> f64 {
 
 fn usage() -> String {
     "usage: devialet-ctl --ip <amp-ip> <power|mute|volume|source> <value> [--hard-limit-db <db|none>] [--startup-volume-db <db>]\n\
-     \x20      devialet-ctl settings <file> [key=value ...]\n\
+     \x20      devialet-ctl settings <file> [key=value | key?=value ...]\n\
      \n\
      \x20 power  on|off\n\
      \x20 mute   on|off\n\

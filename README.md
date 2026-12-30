@@ -98,25 +98,25 @@ Then add **Devialet Expert Pro Remote** to a panel via **Add Widgets**. If the w
 
 The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The first start copies them from an older version of the widget. You can edit the file by hand, but the widget only reads it when Plasma starts: log out and back in, or run `plasmashell --replace &`. A value it cannot use is replaced by the default.
 
-Your own comments in the file stay; start them with `;`. The widget only changes the lines of the settings you change.
+Your own comments in the file stay. Start them with `#`, on a line of their own. The widget only changes the lines of the settings you change.
 
-Two small extras are only in the file: a theme of its own for the volume OSD, and your own accent color for each theme. The widget adds these lines to the file, so you only have to remove a `;` and change the value:
+Two small extras are only in the file: a theme of its own for the volume OSD, and your own accent color for each theme. The widget adds these lines to the file, so you only have to remove a `#` and change the value:
 
 ```ini
-; Two extras that are only set here, by hand. Remove the ; in front of a
-; setting to use it, then restart Plasma.
+# Two extras that are only set here, by hand. Remove the # in front of a
+# setting to use it, then restart Plasma.
 
-; The volume OSD's own theme: light, dark, glass or frosted.
-; Default: not set, the OSD follows the flyout's theme.
-;osdTheme=glass
+# The volume OSD's own theme: light, dark, glass or frosted.
+# Default: not set, the OSD follows the flyout's theme.
+#osdTheme=glass
 
-; The accent color of each theme: a color code such as #7FB8A4, or one of
-; steel-blue (#688AA8), periwinkle (#7688C8) and dusty-rose (#C9708C).
-; These are the defaults:
-;accentLight=#688AA8
-;accentDark=#F1CD9E
-;accentGlass=#F1CD9E
-;accentFrosted=#F1CD9E
+# The accent color of each theme: a color code such as #7FB8A4, or one of
+# steel-blue (#688AA8), periwinkle (#7688C8) and dusty-rose (#C9708C).
+# These are the defaults:
+#accentLight=#688AA8
+#accentDark=#F1CD9E
+#accentGlass=#F1CD9E
+#accentFrosted=#F1CD9E
 ```
 
 In Light the accent colors the volume slider and the OSD's bar. In the other themes it also colors Mute and the accents in the settings. An OSD with its own theme uses that theme's accent color. Restore defaults leaves these settings alone.
