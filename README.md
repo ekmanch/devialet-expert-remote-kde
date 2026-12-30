@@ -1,6 +1,6 @@
-<img src="docs/media/gifs/demo.gif" alt="Scrolling over the panel icon to adjust volume, with the OSD and flyout responding live" width="100%">
+<img src="docs/media/gifs/demo.gif" alt="The flyout on a full desktop, changing between the Frosted, Glass, Dark and Light themes" width="100%">
 
-*Scroll over the panel icon to adjust volume — the on-screen display and the flyout follow the amplifier in real time.*
+*The flyout in its four themes: Frosted, Glass, Dark and Light.*
 
 # Devialet Expert Remote — KDE Plasma 6 widget
 
@@ -18,48 +18,58 @@ Control your Devialet Expert Pro amplifier from your Plasma panel — volume, so
 - **Volume feedback chime** — an optional short tone on every scroll tick, taken from your desktop's sound theme, a theme of your choice, or a custom file.
 - **Volume OSD** — adjustments from the panel icon show a brief on-screen confirmation with the amp, source and level.
 - **Configurable limits** — a slider floor, an absolute volume ceiling the amplifier is never sent past, a scroll step of 0.5, 1 or 2 dB, and a startup volume.
-- **Dark and light themes** — pick Dark or Light for the flyout and OSD, or let them follow your desktop's color scheme. The settings page follows the desktop scheme by itself.
-- **Adjustable transparency** for the flyout.
+- **Four themes** — Light, Dark, and the see-through Glass and Frosted, or let the widget follow your desktop's light or dark color scheme.
+- **Panel icon with the volume** — a dial or a ring that fills with the level, with the volume in dB beside it if you like.
 - **Multi-amp aware** — every Expert Pro broadcasting on your network is discovered automatically; pick the one to control from the flyout header.
-- **Launch at login** — the background daemon runs as a `systemd --user` service, toggled straight from the settings page.
+- **Launch at login** — the background daemon runs as a `systemd --user` service, toggled straight from the settings.
 
 ## Screenshots
 
 The widget is a normal panel applet: drag it onto any panel via **Add Widgets**, click it for the flyout, scroll it for volume.
 
-The flyout screenshots have the slider under **Transparency** (widget settings → General → Appearance) set to 30%. The slider sets the flyout's opacity, so lower values are more see-through. Blur comes from [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), a third-party KWin effect that's separate from this widget and not required by it. By default the slider is at 90%, matching the volume OSD (whose appearance isn't configurable), and setting it to 100% makes the flyout fully solid. The frosted-glass look is just my personal preference.
+The flyout is shown here in the **Glass** theme, except where noted. The blur is not part of the widget. It comes from [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), a third-party KWin effect: add `org.kde.plasmashell` to the windows it blurs, with a corner radius of 16. Without it, Glass and Frosted are see-through but not blurred. Dark and Light are solid and look the same either way.
 
 ### The flyout
 
-<img src="docs/media/screenshots/flyout1.png" alt="Flyout open over a sunset wallpaper" width="100%">
+<img src="docs/media/screenshots/flyout-glass.png" alt="The flyout in the Glass theme over a sunset" width="100%">
 
-*The flyout, top to bottom: the amplifier header (name, IP, connection state — click it to pick a different amplifier), the current level with the slider and ± step buttons, Mute and Power, and the active source (click to switch inputs).*
+*The flyout, top to bottom: the amplifier (click it to pick a different one) with settings and power, the current level with Mute, the slider and ± step buttons, and the active source.*
 
-<img src="docs/media/screenshots/flyout2.png" alt="Flyout open over a galaxy wallpaper" width="100%">
+<img src="docs/media/screenshots/source-list.png" alt="The source list open in the flyout, in the Glass theme over a starry sky" width="100%">
 
-*The panel is translucent, at the opacity you choose in Settings, so it sits on any wallpaper.*
+*Click the source to see the amplifier's inputs, and pick another one.*
 
-<img src="docs/media/screenshots/flyout3.png" alt="Flyout open over a night alley wallpaper" width="100%">
+<img src="docs/media/screenshots/flyout-glass-kitchen.png" alt="The flyout in the Glass theme over a warm kitchen on a rainy evening" width="100%">
 
 *Every value shown comes from the amplifier's own status broadcasts, so the flyout stays right even when the volume is changed from the physical remote.*
 
-<img src="docs/media/screenshots/flyout4.png" alt="Flyout at default settings over a mountain lake sunset wallpaper" width="100%">
+<img src="docs/media/screenshots/flyout-dark.png" alt="The flyout in the Dark theme over a snowy volcano" width="100%">
 
-*The default look, out of the box: 90% opacity and no blur effect. Close to solid, and matching the volume OSD.*
+*The default look on a dark desktop: the Dark theme, solid and with no blur effect. On a light desktop the widget starts in Light instead.*
+
+### The four themes
+
+<img src="docs/media/screenshots/themes.png" alt="The flyout in the Light, Dark, Frosted and Glass themes, close up on the same wallpaper" width="100%">
+
+*The same flyout on the same wallpaper in each theme. Glass lets the most of the desktop through, Frosted less.*
 
 ### Settings
 
 <p align="center">
-  <img src="docs/media/screenshots/ConfigDialog.png" alt="The settings window" width="640">
+  <img src="docs/media/gifs/settings.gif" alt="Side-scrolling through the settings: General, Volume, Feedback and back" width="640">
 </p>
 
-*Every setting lives on one page: theme, transparency, scroll step, startup and limit volumes, chime sound, and launch at login. Open it from the gear in the flyout.*
+*Side-scroll anywhere on the settings to slide from tab to tab, with one swipe on a touchpad or one notch on a mouse wheel that tilts.*
+
+<img src="docs/media/screenshots/settings.png" alt="The three settings tabs: General, Volume and Feedback" width="100%">
+
+*The gear turns the flyout into its settings: General, Volume and Feedback. A change applies and is saved at once.*
 
 ### Volume OSD
 
-<img src="docs/media/screenshots/tooltip_osd1.png" alt="Volume OSD over a mountain wallpaper" width="100%">
+<img src="docs/media/screenshots/osd.png" alt="The volume OSD over a snowy volcano" width="100%">
 
-*Scroll over the panel icon to adjust and the OSD in the middle of the screen confirms the new level.*
+*Scroll over the panel icon to adjust, and the OSD in the lower part of the screen confirms the new level.*
 
 ## Requirements
 
@@ -81,7 +91,7 @@ cd devialet-expert-remote-kde
 ./install.sh
 ```
 
-Then add **Devialet Remote** to a panel via **Add Widgets**. If the widget was already on your panel before an upgrade, run `plasmashell --replace &` (or log out and back in) so Plasma loads the new version.
+Then add **Devialet Expert Pro Remote** to a panel via **Add Widgets**. If the widget was already on your panel before an upgrade, run `plasmashell --replace &` (or log out and back in) so Plasma loads the new version.
 
 ## Settings file
 
@@ -101,7 +111,7 @@ Two things are deliberately left in place, and named when the script finishes: t
 
 Three small parts, Rust and QML only, no C++:
 
-- **The plasmoid** (`plasmoid/`) — QML for the panel icon, flyout, OSD and settings page.
+- **The plasmoid** (`plasmoid/`) — QML for the panel icon, the flyout with its settings, and the OSD.
 - **`devialet-remote-daemon`** — a small Rust service, run by `systemd --user`, that listens for the amplifier's UDP status broadcasts and publishes the current state over D-Bus. The plasmoid reads that state via property change notifications, so nothing polls.
 - **`devialet-ctl`** — a single-shot Rust command the plasmoid runs for each action (volume, mute, power, source), sending one UDP command packet to the amplifier. `devialet-chime` plays the volume feedback tone the same way.
 
