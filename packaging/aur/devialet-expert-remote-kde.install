@@ -4,7 +4,7 @@ post_install() {
     enable user services). Enable it for your session, then add
     "Devialet Expert Pro Remote" to a panel via Add Widgets:
         systemctl --user enable --now devialet-remote-daemon.service
-    The widget's Settings page ("Launch at login") toggles the same unit.
+    "Launch at login" in the widget's settings toggles the same unit.
     If the widget is missing from Add Widgets:  plasmashell --replace &
 MSG
 }

@@ -14,12 +14,13 @@ pkgrel=1
 pkgdesc="KDE Plasma 6 panel widget, status daemon and CLI for a Devialet Expert Pro amplifier"
 arch=('x86_64')
 url="https://github.com/ekmanch/devialet-expert-remote-kde"
-license=('MIT' 'OFL-1.1')
+license=('MIT' 'OFL-1.1' 'ISC')
 depends=(
   'glibc' 'libgcc'                                  # the three Rust binaries
   'dbus' 'systemd'                                  # daemon on the session bus; unit + systemctl --user
   'libplasma' 'plasma5support' 'plasma-workspace'   # QML modules, plasmashell, plasma-workspace.target
-  'kirigami' 'kcmutils' 'kdeclarative' 'qt6-declarative'
+  'kirigami' 'kdeclarative' 'qt6-declarative'
+  'qt6-svg'                                         # paints the bundled icons
   'hicolor-icon-theme'
   'libpulse'                                        # paplay/pactl for devialet-chime
 )
@@ -79,14 +80,20 @@ package() {
   install -Dm0644 "assets/icons/hicolor/scalable/apps/$_plasmoid.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/$_plasmoid.svg"
 
-  # MIT for the project; SIL OFL 1.1 for the bundled JetBrains Mono and Space
-  # Grotesk fonts under plasmoid/contents/fonts/ (OFL is not a common licence
-  # in Arch's `licenses` package, so its text ships here - one copy per font
-  # family, from each family's own folder under assets/fonts/).
+  # MIT for the project; SIL OFL 1.1 for the four bundled font families, one
+  # copy each from the family's own folder under assets/fonts/; ISC, and MIT
+  # for some of them, for the bundled Lucide icons. Each text names its own
+  # copyright holders, so all of them ship here.
   install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
+  install -Dm0644 assets/fonts/figtree/OFL.txt \
+    "$pkgdir/usr/share/licenses/$pkgname/OFL-Figtree.txt"
   install -Dm0644 assets/fonts/jetBrains-mono/OFL.txt \
     "$pkgdir/usr/share/licenses/$pkgname/OFL-JetBrainsMono.txt"
+  install -Dm0644 assets/fonts/manrope/OFL.txt \
+    "$pkgdir/usr/share/licenses/$pkgname/OFL-Manrope.txt"
   install -Dm0644 assets/fonts/space-grotesk/OFL.txt \
     "$pkgdir/usr/share/licenses/$pkgname/OFL-SpaceGrotesk.txt"
+  install -Dm0644 assets/icons/lucide/LICENSE \
+    "$pkgdir/usr/share/licenses/$pkgname/Lucide.txt"
   install -Dm0644 -t "$pkgdir/usr/share/doc/$pkgname/" README.md
 }
