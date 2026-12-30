@@ -10,7 +10,7 @@ FlyoutButton {
 
     // What is chosen, for screen readers.
     required property string name
-    // [{value, label}]
+    // SettingsMenu.options
     required property var options
     required property var value
     // The list's place, relative to the picker. By default 3 px below it, with
@@ -23,7 +23,10 @@ FlyoutButton {
     property string fallbackLabel: ""
 
     readonly property alias listOpen: menu.visible
-    readonly property string label: picker.options.find(option => option.value === picker.value)?.label ?? picker.fallbackLabel
+    readonly property var chosenOption: picker.options.find(option => option.value === picker.value)
+    readonly property string label: picker.chosenOption?.label ?? picker.fallbackLabel
+    // The chosen option's panel icon, "" for a list without icons.
+    readonly property string panelIcon: picker.chosenOption?.panelIcon ?? ""
 
     signal chosen(var value)
 
@@ -41,10 +44,24 @@ FlyoutButton {
     onVisibleChanged: if (!picker.visible) menu.close()
     onAvailableChanged: if (!picker.available) menu.close()
 
+    // As in the list, at half volume, but a little smaller.
+    Loader {
+        x: 10
+        y: 6
+        active: picker.panelIcon !== ""
+        sourceComponent: PanelGlyph {
+            objectName: "pickerPanelIcon"
+            size: 15
+            style: picker.panelIcon
+            fraction: 0.5
+            color: picker.colors.ink
+        }
+    }
+
     FlyoutLabel {
         objectName: "pickerLabel"
         theme: picker.theme
-        x: 11
+        x: picker.panelIcon !== "" ? 31 : 11
         boxY: 5
         boxHeight: 17
         width: chevron.x - 3 - x

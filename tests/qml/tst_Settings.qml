@@ -173,7 +173,7 @@ TestCase {
     function test_places() {
         const check = names => { for (const name in names) compare(place(part(name)), names[name], name); };
         check({ settingsBack: "10 7 28 28", "settingsTab:General": "19 41 94 28", "settingsTab:Volume": "113 41 94 28",
-            "settingsTab:Feedback": "207 41 94 28", themePicker: "186 76 118 27", iconPicker: "239 108 65 27",
+            "settingsTab:Feedback": "207 41 94 28", themePicker: "186 76 118 27", iconPicker: "186 108 118 27",
             showVolumeToggle: "268 143 36 21", launchToggle: "268 175.5 36 21", restoreDefaults: "10 207 108 28",
             githubLink: "248.5 207.5 55.5 28" });
         view.tab = 1;
@@ -191,7 +191,7 @@ TestCase {
 
     function test_menu_places_data() {
         return [
-            { tag: "themePicker", tab: 0, place: "160 76 144 152" }, { tag: "iconPicker", tab: 0, place: "196 138 108 68" },
+            { tag: "themePicker", tab: 0, place: "160 76 144 152" }, { tag: "iconPicker", tab: 0, place: "160 76 144 152" },
             { tag: "stepPicker", tab: 1, place: "184 106 120 96" }, { tag: "sourcePicker", tab: 2, place: "160 138 144 96" },
             { tag: "soundThemePicker", tab: 2, place: "160 166 144 68" }
         ];
@@ -202,11 +202,43 @@ TestCase {
         const menu = openMenu(data.tag);
         compare(place(menu.background), data.place);
         verify(!findChild(menu.contentItem, "menuScrollBar").visible);
-        // The theme list covers its picker and ends inside the link.
-        compare(part("themePicker").opacity, data.tag === "themePicker" ? 0 : 1);
-        compare(part("githubLink").visible, data.tag !== "themePicker");
+        // The General tab's lists cover the theme picker and end inside the
+        // link. They cover their own pickers too, so no click gets there.
+        compare(part("themePicker").opacity, data.tab === 0 ? 0 : 1);
+        compare(part("githubLink").visible, data.tab !== 0);
         mouseClick(button(data.tag));
-        if (data.tag !== "themePicker") tryCompare(menu, "visible", false);
+        if (data.tab !== 0) tryCompare(menu, "visible", false);
+    }
+
+    // The closed picker shows the chosen style's icon too.
+    function test_icon_picker_shows_the_chosen_icon() {
+        const picker = part("iconPicker");
+        for (const style of store.choices.panelIconStyle) {
+            store.write({ panelIconStyle: style });
+            const glyph = findChild(picker, "pickerPanelIcon");
+            compare([glyph.style, glyph.glyphState, glyph.fraction, glyph.width], [style, "normal", 0.5, 15]);
+            verify(!findChild(picker, "pickerLabel").truncated);
+        }
+        compare(findChild(part("themePicker"), "pickerPanelIcon"), null);
+        compare(findChild(part("themePicker"), "pickerLabel").x, 11);
+    }
+
+    // Each style's own icon beside its name, always at half volume.
+    function test_panel_icon_list_shows_the_icons() {
+        const menu = openMenu("iconPicker");
+        for (const style of store.choices.panelIconStyle) {
+            const row = findChild(menu.contentItem, "menuOption:" + style);
+            const glyph = findChild(row, "menuPanelIcon");
+            compare([glyph.style, glyph.glyphState, glyph.fraction], [style, "normal", 0.5]);
+            compare([glyph.mapToItem(row, 0, 0).x, glyph.mapToItem(row, 0, 0).y, glyph.width, glyph.height], [9, 5, 18, 18]);
+            verify(Qt.colorEqual(glyph.color, themes.flyoutPalette.ink));
+            compare(findChild(row, "menuLabel").x, 36);
+        }
+        menu.close();
+        tryCompare(menu, "visible", false);
+        const themeRow = findChild(openMenu("themePicker").contentItem, "menuOption:dark");
+        compare(findChild(themeRow, "menuPanelIcon"), null);
+        compare(findChild(themeRow, "menuLabel").x, 10);
     }
 
     function test_many_sound_themes_scroll() {

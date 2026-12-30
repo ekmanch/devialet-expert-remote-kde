@@ -31,7 +31,7 @@ QtObject {
     // The keys that take one of a few values.
     readonly property var choices: ({
         theme: ["system", "light", "dark", "glass", "frosted"],
-        panelIconStyle: ["dial", "level"],
+        panelIconStyle: ["dial", "level", "needle", "knob", "speaker"],
         volumeStepDb: [0.5, 1, 2],
         chimeSourceMode: ["follow", "theme", "file"]
     })

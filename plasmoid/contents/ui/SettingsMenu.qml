@@ -15,7 +15,8 @@ Popup {
     required property Theme theme
     // Colour tokens (FlyoutPalette.qml), forwarded by the owner.
     required property FlyoutPalette colors
-    // [{value, label}]
+    // [{value, label}], and "panelIcon", a PanelGlyph style, for a panel icon
+    // before the label.
     required property var options
     required property var value
     required property int visibleRows
@@ -90,9 +91,24 @@ Popup {
                     radius: menu.theme.radiusSm
                     color: menu.cursor.filled(option.index) ? menu.colors.menuHover : "transparent"
 
+                    // Always at half volume, whatever the amplifier is doing.
+                    Loader {
+                        x: 9
+                        y: 5
+                        active: option.modelData.panelIcon !== undefined
+                        sourceComponent: PanelGlyph {
+                            objectName: "menuPanelIcon"
+                            size: 18
+                            style: option.modelData.panelIcon
+                            fraction: 0.5
+                            color: menu.colors.ink
+                        }
+                    }
+
                     FlyoutLabel {
+                        objectName: "menuLabel"
                         theme: menu.theme
-                        x: 10
+                        x: option.modelData.panelIcon !== undefined ? 36 : 10
                         boxY: 5.5
                         boxHeight: 17
                         width: tick.x - 4 - x

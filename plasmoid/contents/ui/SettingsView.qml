@@ -71,6 +71,8 @@ Item {
 
     readonly property bool listOpen: themePicker.listOpen || iconPicker.listOpen || stepPicker.listOpen
         || sourcePicker.listOpen || soundThemePicker.listOpen
+    // One of the General tab's two lists of five, both in the same place.
+    readonly property bool tallListOpen: themePicker.listOpen || iconPicker.listOpen
 
     // Called each time the view opens.
     function reset() {
@@ -371,14 +373,14 @@ Item {
                 position: 0
                 label: "Theme"
 
-                // Its list covers it; hidden meanwhile, or its corners would
-                // show outside the list's rounder ones.
+                // Its own list and the panel icons' cover it; hidden meanwhile,
+                // or its corners would show outside the list's rounder ones.
                 Picker {
                     id: themePicker
                     objectName: "themePicker"
                     width: 118
                     menuY: 0
-                    opacity: themePicker.listOpen ? 0 : 1
+                    opacity: view.tallListOpen ? 0 : 1
                     name: "Theme"
                     options: [{ value: "system", label: "Follow system" }, { value: "light", label: "Light" },
                         { value: "dark", label: "Dark" }, { value: "glass", label: "Glass" }, { value: "frosted", label: "Frosted" }]
@@ -393,10 +395,14 @@ Item {
                 Picker {
                     id: iconPicker
                     objectName: "iconPicker"
-                    width: 65
-                    menuWidth: 108
+                    // As wide as the theme picker above it.
+                    width: 118
+                    // Where the theme list is.
+                    menuY: -32
                     name: "Panel icon"
-                    options: [{ value: "dial", label: "Dial" }, { value: "level", label: "Level" }]
+                    options: [{ value: "dial", label: "Dial", panelIcon: "dial" }, { value: "level", label: "Level", panelIcon: "level" },
+                        { value: "needle", label: "Needle", panelIcon: "needle" }, { value: "knob", label: "Knob", panelIcon: "knob" },
+                        { value: "speaker", label: "Speaker", panelIcon: "speaker" }]
                     value: view.settingsStore.panelIconStyle
                     onChosen: value => view.set("panelIconStyle", value)
                 }
@@ -678,11 +684,11 @@ Item {
             color: view.colors.secondary
         }
 
-        // The theme list ends in the middle of it, so it goes meanwhile.
+        // The two tall lists end in the middle of it, so it goes meanwhile.
         FlyoutButton {
             id: githubLink
             objectName: "githubLink"
-            visible: !themePicker.listOpen
+            visible: !view.tallListOpen
             theme: view.theme
             colors: view.colors
             x: 248.5

@@ -19,7 +19,7 @@ Control your Devialet Expert Pro amplifier from your Plasma panel — volume, so
 - **Volume OSD** — adjustments from the panel icon show a brief on-screen confirmation with the amp, source and level.
 - **Configurable limits** — a slider floor, an absolute volume ceiling the amplifier is never sent past, a scroll step of 0.5, 1 or 2 dB, and a startup volume.
 - **Four themes** — Light, Dark, and the see-through Glass and Frosted, or let the widget follow your desktop's light or dark color scheme.
-- **Panel icon with the volume** — a dial or a ring that fills with the level, with the volume in dB beside it if you like.
+- **Panel icon with the volume** — five styles that show the level (a dial, a filling ring, a needle, a knob or a speaker), with the volume in dB beside it if you like.
 - **Multi-amp aware** — every Expert Pro broadcasting on your network is discovered automatically; pick the one to control from the flyout header.
 - **Launch at login** — the background daemon runs as a `systemd --user` service, toggled straight from the settings.
 
