@@ -1,15 +1,17 @@
 //! Single-shot command CLI, invoked from QML via
 //! `Plasma5Support.DataSource`'s executable engine. Builds one (or, for
 //! `source`, two) logical UDP commands, sends each twice (docs/protocol.md)
-//! and exits. No daemon, no D-Bus (docs/DESIGN.md §1).
+//! and exits. No daemon, no D-Bus (docs/DESIGN.md §1). `settings` sends
+//! nothing: it saves the widget's settings file (settings.rs).
 //!
 //! Usage:
 //!   devialet-ctl --ip <amp-ip> power <on|off>
 //!   devialet-ctl --ip <amp-ip> mute <on|off>
 //!   devialet-ctl --ip <amp-ip> volume <db, e.g. -20.0> --hard-limit-db <db|none>
 //!   devialet-ctl --ip <amp-ip> source <status-broadcast index, 0-29> --hard-limit-db <db|none> [--startup-volume-db <db>]
+//!   devialet-ctl settings <file> [key=value ...]
 //!
-//! `--ip` is required: each invocation is a fresh process with no notion of
+//! `--ip` is required for the amp commands: each invocation is a fresh process with no notion of
 //! a selected amp, so the caller supplies the target every time.
 //!
 //! `--hard-limit-db <db|none>` is **required** for `volume` and `source`;
@@ -38,6 +40,8 @@
 //! already carried both the new index and the forced volume. No delay is
 //! needed on this path.
 
+mod settings;
+
 use devialet_protocol as proto;
 use std::net::{ToSocketAddrs, UdpSocket};
 use std::process::ExitCode;
@@ -54,10 +58,6 @@ struct Args {
     /// `None` = flag not given; `source` falls back to
     /// `proto::SOURCE_SWITCH_VOLUME_DB`.
     startup_volume_db: Option<f64>,
-}
-
-fn parse_args() -> Result<Args, String> {
-    parse_args_from(std::env::args().skip(1).collect())
 }
 
 /// Pure parser over the arguments after argv[0], unit-testable without a
@@ -121,6 +121,7 @@ fn post_switch_volume_db(args: &Args) -> f64 {
 
 fn usage() -> String {
     "usage: devialet-ctl --ip <amp-ip> <power|mute|volume|source> <value> [--hard-limit-db <db|none>] [--startup-volume-db <db>]\n\
+     \x20      devialet-ctl settings <file> [key=value ...]\n\
      \n\
      \x20 power  on|off\n\
      \x20 mute   on|off\n\
@@ -164,7 +165,11 @@ fn send_twice(
 }
 
 fn run() -> Result<(), String> {
-    let args = parse_args()?;
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    if raw.first().is_some_and(|a| a == "settings") {
+        return settings::run(&raw[1..]);
+    }
+    let args = parse_args_from(raw)?;
 
     let addr = (args.ip.as_str(), proto::COMMAND_PORT)
         .to_socket_addrs()
