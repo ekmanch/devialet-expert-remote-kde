@@ -15,7 +15,7 @@
 #   [2/4] scripts/install-daemon-unit.sh  copy the systemd --user unit,
 #         enable it, (re)start only when needed
 #   [3/4] scripts/install-plasmoid.sh    kpackagetool6 install or upgrade
-#   [4/4] scripts/install-shadow-plugin.sh  build the flyout's shadow plugin
+#   [4/4] scripts/install-shadow-plugin.sh  build the shadow plugin
 #         (C++) and copy it into Qt's QML folder (needs root, like step 1)
 #
 # Order matters: step 2 hard-depends on the daemon binary from step 1
@@ -43,7 +43,7 @@ STEP_LABELS=(
     "Build and place the Rust binaries in /usr/local/bin"
     "Install and start the daemon's systemd --user unit"
     "Install or upgrade the plasmoid"
-    "Build and place the flyout's shadow plugin"
+    "Build and place the shadow plugin"
 )
 STEP_SCRIPTS=(
     "install-binaries.sh"
@@ -119,4 +119,4 @@ echo "  Daemon:  systemctl --user status devialet-remote-daemon.service"
 echo "  Note:    if the widget was already on your panel, Plasma keeps the old"
 echo "           QML loaded until the shell restarts - run 'plasmashell --replace &'"
 echo "           (or log out and back in) to pick up the upgraded plasmoid"
-echo "           and the flyout's shadow."
+echo "           and the shadow plugin."

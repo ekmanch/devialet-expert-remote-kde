@@ -1,7 +1,8 @@
 // Gives the window it is in a shadow that KWin draws outside it, so the window
-// needs no transparent margins (docs/DESIGN.md §9). Put it under the card and
-// let it fill the window: the item itself paints only what KWin leaves out
-// along the card's rounded corners.
+// needs no transparent margins (docs/DESIGN.md §9), and on request a blur of
+// what is behind its card (§6). Put it under the card and let it fill the
+// window: the item itself paints only what KWin leaves out along the card's
+// rounded corners.
 
 #pragma once
 
@@ -20,6 +21,9 @@ class WindowShadow : public QQuickPaintedItem
     Q_PROPERTY(qreal radius MEMBER m_radius NOTIFY changed)
     // CSS-like layers, bottom one first: [{ y: 12, blur: 25, color: "#4a070914" }, ...]
     Q_PROPERTY(QVariantList layers MEMBER m_layers NOTIFY changed)
+    // Ask KWin to blur what is behind the card, and nothing outside it. For a
+    // card whose corners are not the ones the user's blur effect is set to.
+    Q_PROPERTY(bool ownBlur MEMBER m_ownBlur NOTIFY changed)
 
 public:
     explicit WindowShadow(QQuickItem *parent = nullptr);
@@ -37,10 +41,12 @@ protected:
 private:
     void scheduleApply();
     void apply();
+    void applyBlur();
 
     QPointer<QQuickWindow> m_window;
     qreal m_radius = 0;
     QVariantList m_layers;
+    bool m_ownBlur = false;
 
     bool m_applyQueued = false;
     bool m_dirty = true;

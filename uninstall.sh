@@ -57,7 +57,7 @@ SETTINGS_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/devialet-expert-remote.conf"
 STEP_LABELS=(
     "Remove the plasmoid"
     "Stop, disable and delete the daemon's systemd --user unit"
-    "Delete the flyout's shadow plugin"
+    "Delete the shadow plugin"
     "Delete the binaries from ${BIN_DIR}"
 )
 TOTAL=${#STEP_LABELS[@]}

@@ -1,7 +1,9 @@
 #include "windowshadow.h"
 
+#include <KWindowEffects>
 #include <QEvent>
 #include <QPainter>
+#include <QRegion>
 #include <QVariantMap>
 #include <algorithm>
 #include <cmath>
@@ -246,8 +248,30 @@ void WindowShadow::paint(QPainter *painter)
     painter->drawImage(QPointF(right, bottom), m_corners[3]);
 }
 
+// A region consists of whole logical pixels. Only those completely inside the
+// card are in it, so no blur shows outside the round corners.
+void WindowShadow::applyBlur()
+{
+    const int w = m_window->width(), h = m_window->height();
+    QRegion inside;
+    for (int y = 0; y < h; ++y) {
+        // Of the pixel row's outer edge, from the centre of the corner's arc.
+        const qreal dy = std::max({m_radius - y, y + 1 - (h - m_radius), 0.0});
+        const int x = int(std::ceil(m_radius - std::sqrt(std::max(m_radius * m_radius - dy * dy, 0.0))));
+        inside += QRect(x, y, w - 2 * x, 1);
+    }
+    KWindowEffects::enableBlurBehind(m_window, true, inside);
+    // It counts from the next frame on, and with unchanged content there would
+    // be none.
+    m_window->update();
+}
+
 void WindowShadow::apply()
 {
+    // Every time: PlasmaCore.Dialog takes the request back whenever it is
+    // shown or its size or theme changes.
+    if (m_ownBlur) applyBlur();
+
     // Once created, KWindowShadow puts itself back after a hide and show. A
     // new size or scale needs new tiles.
     if (!m_dirty && m_window->size() == m_madeFor && m_window->devicePixelRatio() == m_madeAt) return;
@@ -273,9 +297,12 @@ void WindowShadow::apply()
     // The corner tiles cover no more of the card than its rounded corners,
     // and the ones between them have the exact length: KWin then draws
     // nothing at all over the straight parts of the card.
+    // A card with round ends has no straight part between two corners. Its
+    // corner tiles are a pixel shorter, which misses nothing: that close to the
+    // straight edge the curve is off it by less than 1/50 pixel.
     const QSize card = m_window->size();
-    const int corner = int(std::ceil(m_radius));
-    if (card.width() <= 2 * corner || card.height() <= 2 * corner) return;
+    const int corner = std::min(int(std::ceil(m_radius)), (std::min(card.width(), card.height()) - 1) / 2);
+    if (corner < 1 || m_radius - corner > 1) return;
     // At 100 % KWin does not smooth, so there is no light line to make up for.
     const Shadow shadow(card, m_radius, padding, layers);
     const QImage image = shadow.forKWin(m_madeAt > 1 ? kRim : 1);

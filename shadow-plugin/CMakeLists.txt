@@ -1,6 +1,6 @@
-# The flyout's shadow: a QML module with one type, WindowShadow. The only C++
-# in the project (docs/DESIGN.md §1). Built and installed by
-# scripts/install-shadow-plugin.sh and by the AUR package.
+# The shadow of the flyout and the OSD: a QML module with one type,
+# WindowShadow. The only C++ in the project (docs/DESIGN.md §1). Built and
+# installed by scripts/install-shadow-plugin.sh and by the AUR package.
 cmake_minimum_required(VERSION 3.22)
 project(devialet-window-shadow LANGUAGES CXX)
 
