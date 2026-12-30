@@ -3,8 +3,9 @@
 # AUR package for the Devialet Expert Pro KDE Plasma 6 widget. Installs under
 # /usr on its own (no install.sh, no kpackagetool6): the plasmoid to
 # /usr/share/plasma/plasmoids/<KPlugin.Id>/, the Add Widgets picker icon to
-# hicolor, the three Rust binaries to /usr/bin and the daemon's systemd --user
-# unit to /usr/lib/systemd/user/. The unit is NOT enabled by the package (see
+# hicolor, the three Rust binaries to /usr/bin, the flyout's shadow plugin to
+# Qt's QML folder and the daemon's systemd --user unit to
+# /usr/lib/systemd/user/. The unit is NOT enabled by the package (see
 # the .install message); the user enables it, or the widget's "Launch at
 # login" toggle does.
 
@@ -20,12 +21,13 @@ depends=(
   'dbus' 'systemd'                                  # daemon on the session bus; unit + systemctl --user
   'libplasma' 'plasma5support' 'plasma-workspace'   # QML modules, plasmashell, plasma-workspace.target
   'kirigami' 'kdeclarative' 'qt6-declarative'
+  'qt6-base' 'kwindowsystem' 'libstdc++'            # the shadow plugin
   'qt6-svg'                                         # paints the bundled icons
   'hicolor-icon-theme'
   'libpulse'                                        # paplay/pactl for devialet-chime
 )
 optdepends=('ocean-sound-theme: default volume-change chime sound')
-makedepends=('cargo' 'git')
+makedepends=('cargo' 'cmake' 'git')
 install="$pkgname.install"
 # Git tag rather than the GitHub archive URL: GitHub has regenerated release
 # tarballs before, which silently invalidates a pinned checksum. For a #tag=
@@ -48,6 +50,8 @@ build() {
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
   cargo build --frozen --release --workspace
+  cmake -S shadow-plugin -B target/shadow-plugin -DCMAKE_BUILD_TYPE=None -Wno-dev
+  cmake --build target/shadow-plugin
 }
 
 check() {
@@ -63,6 +67,8 @@ package() {
     target/release/devialet-ctl \
     target/release/devialet-chime \
     target/release/devialet-remote-daemon
+
+  DESTDIR="$pkgdir" cmake --install target/shadow-plugin
 
   # Vendor user unit, not enabled here. ExecStart is a bare command name,
   # which systemd resolves on its fixed search path, so /usr/bin works.
