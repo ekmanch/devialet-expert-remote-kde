@@ -12,7 +12,8 @@ import QtQuick
 Item {
     id: root
 
-    // "dial" or "level" (the panelIconStyle setting).
+    // "dial", "level", "needle", "knob" or "speaker" (the panelIconStyle
+    // setting).
     property string style: "dial"
     // The panelIconShowVolume setting.
     property bool showNumber: true

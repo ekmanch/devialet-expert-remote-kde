@@ -27,6 +27,8 @@ Item {
         name: "PanelIcon"
         when: windowShown
 
+        readonly property var styles: ["dial", "level", "needle", "knob", "speaker"]
+
         function init() {
             icon.style = "dial";
             icon.showNumber = true;
@@ -81,7 +83,7 @@ Item {
             if (data.known)
                 compare(part("number").text, "−22");
             icon.style = "dial";
-            compare(part("dialLevel").visible, data.known);
+            compare(part("arcLevel").visible, data.known);
             icon.style = "level";
             compare(part("levelFillPartial").visible, data.known);
         }
@@ -97,21 +99,21 @@ Item {
 
         function test_dial_parts() {
             icon.style = "dial";
-            verify(part("dialTrack").visible);
+            verify(part("arcTrack").visible);
             verify(part("dialHub").visible);
             verify(!part("levelRing").visible);
             verify(!part("dashedRing").visible);
             icon.powerState = "Off";
-            verify(part("dialTrack").visible);
+            verify(part("arcTrack").visible);
             verify(part("dialHub").visible);
-            verify(!part("dialLevel").visible);
+            verify(!part("arcLevel").visible);
             fuzzyCompare(part("body").opacity, 0.35, 1e-9);
         }
 
         function test_level_parts() {
             icon.style = "level";
             verify(part("levelRing").visible);
-            verify(!part("dialTrack").visible);
+            verify(!part("arcTrack").visible);
             verify(!part("dialHub").visible);
             // Floor: an empty ring. Ceiling: the whole disc.
             icon.fraction = 0;
@@ -122,15 +124,121 @@ Item {
             verify(part("levelFillFull").visible);
         }
 
-        // No amp is the same dashed ring for both styles.
-        function test_no_amp_is_the_dashed_ring_for_both_styles() {
+        // Which parts each style paints with a known volume, and which are
+        // left when the amp is off.
+        function test_parts_of_each_style_data() {
+            return [
+                { tag: "dial", on: ["arcTrack", "arcLevel", "dialHub"], off: ["arcTrack", "dialHub"] },
+                { tag: "level", on: ["levelRing", "levelFillPartial"], off: ["levelRing"] },
+                { tag: "needle", on: ["arcTrack", "arcLevel", "needle"], off: ["arcTrack", "needle"] },
+                { tag: "knob", on: ["arcTrack", "arcLevel", "knobDisc"], off: ["arcTrack", "knobDisc"] },
+                { tag: "speaker", on: ["speaker"], off: ["speaker"] }
+            ];
+        }
+        function test_parts_of_each_style(data) {
+            const all = ["dashedRing", "arcTrack", "arcLevel", "dialHub", "needle", "knobDisc", "speaker",
+                "levelRing", "levelFillFull", "levelFillPartial"];
+            const shown = () => all.filter(name => part(name).visible).sort();
+            icon.style = data.tag;
+            compare(shown(), data.on.slice().sort());
+            icon.powerState = "Off";
+            compare(shown(), data.off.slice().sort());
+            icon.powerState = "Booting";
+            compare(shown(), data.off.slice().sort());
+        }
+
+        // Needle and notch point at the end of the level, and rest at the
+        // floor while there is none.
+        function test_needle_and_notch_point_at_the_end_of_the_level() {
+            const glyph = part("glyph");
+            for (const style of ["needle", "knob"]) {
+                icon.style = style;
+                icon.powerState = "On";
+                for (const [fraction, angle] of [[0, 135], [0.5, 270], [1, 405]]) {
+                    icon.fraction = fraction;
+                    compare(glyph.pointerAngle, angle);
+                }
+                icon.powerState = "Off";
+                compare(glyph.pointerAngle, 135);
+                icon.powerState = "Booting";
+                compare(glyph.pointerAngle, 135);
+            }
+            // At half volume the tips are straight above the center.
+            icon.powerState = "On";
+            icon.fraction = 0.5;
+            fuzzyCompare(glyph.pointerX(5.2, 0), 10, 1e-9);
+            fuzzyCompare(glyph.pointerY(5.2, 0), (12 - 5.2) * 20 / 24, 1e-9);
+        }
+
+        // In whole and half dB from -50 to -20, as the design's steps.
+        function test_speaker_waves_data() {
+            return [
+                { tag: "at the floor", db: -50, waves: 0 }, { tag: "just above it", db: -49.5, waves: 1 },
+                { tag: "17 %", db: -45, waves: 1 }, { tag: "below a third", db: -40.5, waves: 1 },
+                { tag: "a third", db: -40, waves: 2 }, { tag: "below two thirds", db: -30.5, waves: 2 },
+                { tag: "two thirds", db: -30, waves: 3 }, { tag: "at the ceiling", db: -20, waves: 3 }
+            ];
+        }
+        function test_speaker_waves(data) {
+            const glyph = part("glyph");
+            icon.style = "speaker";
+            // As VolumeSettings.fractionFor().
+            icon.fraction = (data.db + 50) / 30;
+            const alphas = () => [1, 2, 3].map(wave => glyph.waveColor(wave).a.toFixed(2)).join(" ");
+            const lit = [1, 2, 3].map(wave => wave <= data.waves ? "1.00" : "0.32").join(" ");
+            compare(alphas(), lit);
+            icon.muted = true;
+            compare(alphas(), lit);
+            icon.muted = false;
+            icon.powerState = "Off";
+            compare(alphas(), "1.00 1.00 1.00");
+        }
+
+        // Smaller than the design's drawing, around the same center.
+        function test_speaker_is_drawn_smaller() {
+            const speaker = part("speaker");
+            for (const size of [18, 20, 22]) {
+                icon.glyphSize = size;
+                fuzzyCompare(speaker.width, 0.92 * size, 1e-9);
+                fuzzyCompare(speaker.height, 0.92 * size, 1e-9);
+                fuzzyCompare(speaker.x + speaker.width / 2, size / 2, 1e-9);
+                fuzzyCompare(speaker.y + speaker.height / 2, size / 2, 1e-9);
+            }
+            icon.glyphSize = 20;
+        }
+
+        // Dial and Level fade their level alone; the others fade as one
+        // picture, under a slash at full strength.
+        function test_muted_fade_data() {
+            return [
+                { tag: "dial", level: 0.28, whole: 1 }, { tag: "level", level: 0.28, whole: 1 },
+                { tag: "needle", level: 1, whole: 0.44 }, { tag: "knob", level: 1, whole: 0.44 },
+                { tag: "speaker", level: 1, whole: 0.44 }
+            ];
+        }
+        function test_muted_fade(data) {
+            const glyph = part("glyph");
+            icon.style = data.tag;
+            compare(glyph.levelOpacity, 1);
+            icon.muted = true;
+            fuzzyCompare(glyph.levelOpacity, data.level, 1e-9);
+            const effect = findChild(glyph, "mutedBody");
+            fuzzyCompare(effect.opacity, data.whole, 1e-9);
+            compare(part("slash").opacity, 1);
+        }
+
+        // No amp is the same dashed ring for every style.
+        function test_no_amp_is_the_dashed_ring_for_every_style() {
             icon.hasAmp = false;
-            for (const style of ["dial", "level"]) {
+            for (const style of tc.styles) {
                 icon.style = style;
                 verify(part("dashedRing").visible);
-                verify(!part("dialTrack").visible);
+                verify(!part("arcTrack").visible);
                 verify(!part("dialHub").visible);
                 verify(!part("levelRing").visible);
+                verify(!part("needle").visible);
+                verify(!part("knobDisc").visible);
+                verify(!part("speaker").visible);
             }
         }
 
@@ -203,7 +311,7 @@ Item {
         }
 
         // No known volume: the number is removed and the icon collapses to
-        // the glyph alone, in both styles.
+        // the glyph alone, in every style.
         function test_collapses_to_the_glyph_without_a_known_volume_data() {
             return [
                 { tag: "off", hasAmp: true, power: "Off" },
@@ -213,7 +321,7 @@ Item {
         }
         function test_collapses_to_the_glyph_without_a_known_volume(data) {
             const numbered = icon.implicitWidth;
-            for (const style of ["dial", "level"]) {
+            for (const style of tc.styles) {
                 icon.style = style;
                 icon.hasAmp = true;
                 icon.powerState = "On";

@@ -1,8 +1,9 @@
 // The panel icon's glyph (docs/DESIGN.md §8; tray icon mockup v8,
 // "Geometry" :232-260 and the dial()/level()/dashed()/slash() builders
-// :285-332). Two styles on a 24-unit grid, five states, every stroke and
-// fill in the one `color` it is handed: Kirigami.Theme.textColor on the
-// panel.
+// :285-332; Needle, Knob and Speaker: the "Panel icon" page's "Geometry
+// (Needle, Knob, Speaker)" frame). Five styles on a 24-unit grid, five
+// states, every stroke and fill in the one `color` it is handed:
+// Kirigami.Theme.textColor on the panel, the menu's ink in the settings.
 //
 //   style       "dial"  - 270 deg arc (r 8.5, stroke 2.2, round caps, gap at
 //                         the bottom) as a 28 % track, the same arc at
@@ -11,13 +12,28 @@
 //               "level" - full ring (r 8.5, stroke 1.8) around a disc
 //                         (r 6.6) cut by a horizontal chord at
 //                         2 * r * fraction from the bottom. No hub.
+//               "needle" - the Dial's arc over a 32 % track, and a needle
+//                         (to r 5.2, stroke 2, round cap) on the hub,
+//                         pointing at the end of the level.
+//               "knob"  - the same arc at r 9.25, stroke 1.7, around a
+//                         filled disc (r 6.6) with a notch, 2 wide, cut in
+//                         from its edge to 1.2 from the center, pointing at
+//                         the end of the level.
+//               "speaker" - a filled speaker and three waves (stroke 1.7),
+//                         32 % while not lit: one lights above the floor,
+//                         two from a third of the range, three from two
+//                         thirds. All of it at 92 %.
 //   glyphState  "normal"  - the level at 100 %.
-//               "muted"   - level (and the dial's hub) at 28 %, a slash
-//                           across.
-//               "off"     - the empty outline at 35 %.
+//               "muted"   - a slash across. Dial and Level: level (and hub)
+//                           at 28 %. The others: the whole glyph at 44 %.
+//               "off"     - the empty outline at 35 %; needle and notch at
+//                           the floor, all three waves like the speaker.
 //               "booting" - the empty outline pulsing 0.9 <-> 0.25 over
 //                           1.1 s; steady 0.6 when `animate` is false.
-//               "none"    - a dashed ring, the same for both styles.
+//               "none"    - a dashed ring, the same for every style.
+//
+// The knob's notch is part of the disc's outline, so it is a hole: the panel
+// shows through it in every state, with no mask of its own.
 //
 // The mute slash's halo is a cut-out, not a panel-coloured stroke: the
 // panel's real colour cannot be known here (docs/DESIGN.md §8). The halo
@@ -48,7 +64,12 @@ Item {
     property bool animate: true
 
     readonly property real u: glyph.size / 24
+    readonly property bool isDial: glyph.style === "dial"
     readonly property bool isLevel: glyph.style === "level"
+    readonly property bool isNeedle: glyph.style === "needle"
+    readonly property bool isKnob: glyph.style === "knob"
+    readonly property bool isSpeaker: glyph.style === "speaker"
+    readonly property bool hasArc: glyph.isDial || glyph.isNeedle || glyph.isKnob
     readonly property bool volumeShown: glyph.glyphState === "normal" || glyph.glyphState === "muted"
     readonly property bool muted: glyph.glyphState === "muted"
     readonly property bool outlineOnly: glyph.glyphState === "off" || glyph.glyphState === "booting"
@@ -56,21 +77,55 @@ Item {
     readonly property real clampedFraction: Math.min(1, Math.max(0, glyph.fraction))
 
     // Mockup opacities.
-    readonly property real trackOpacity: 0.28
+    readonly property real trackOpacity: glyph.isDial ? 0.28 : 0.32
     readonly property real mutedOpacity: 0.28
+    // Needle, Knob and Speaker fade as one picture instead, so their unlit
+    // parts stay fainter than the lit ones.
+    readonly property bool fadesWhole: glyph.isNeedle || glyph.isKnob || glyph.isSpeaker
+    readonly property real mutedWholeOpacity: glyph.fadesWhole ? 0.44 : 1.0
     readonly property real offOpacity: 0.35
     readonly property real dashedOpacity: 0.75
     readonly property real reducedMotionOpacity: 0.6
-    readonly property real levelOpacity: glyph.muted ? glyph.mutedOpacity : 1.0
+    readonly property real levelOpacity: glyph.muted && !glyph.fadesWhole ? glyph.mutedOpacity : 1.0
 
     // Shared geometry, in grid units.
     readonly property real ringRadius: 8.5
     readonly property real dialStroke: 2.2
+    readonly property real arcRadius: glyph.isKnob ? 9.25 : glyph.ringRadius
+    readonly property real arcStroke: glyph.isKnob ? 1.7 : glyph.dialStroke
     readonly property real ringStroke: 1.8
     readonly property real hubRadius: 1.7
     readonly property real fillRadius: 6.6
     readonly property real slashFrom: 5.2
     readonly property real slashTo: 18.8
+
+    // Where the needle and the notch point: the end of the level, or the
+    // floor while there is none. 0 is to the right, clockwise.
+    readonly property real pointerAngle: 135 + (glyph.volumeShown ? 270 * glyph.clampedFraction : 0)
+    readonly property real pointerCos: Math.cos(glyph.pointerAngle * Math.PI / 180)
+    readonly property real pointerSin: Math.sin(glyph.pointerAngle * Math.PI / 180)
+    // A point `along` the pointer from the center and `across` it. The
+    // points are turned, not the item: CurveRenderer does not smooth edges
+    // that are straight across or down in the path itself, and turning the
+    // item made stairs of them.
+    function pointerX(along, across) { return (12 + along * glyph.pointerCos - across * glyph.pointerSin) * glyph.u; }
+    function pointerY(along, across) { return (12 + along * glyph.pointerSin + across * glyph.pointerCos) * glyph.u; }
+    readonly property real needleLength: 5.2
+    readonly property real notchDepth: 1.2
+    // Where the needle's sides (1 from its axis) meet the hub, and the
+    // notch's sides the disc's edge.
+    readonly property real needleRoot: Math.sqrt(glyph.hubRadius * glyph.hubRadius - 1)
+    readonly property real notchMouth: Math.sqrt(glyph.fillRadius * glyph.fillRadius - 1)
+
+    // The speaker is drawn at 92 % around the center: at the design's size it
+    // is 8 % wider than the Dial and looked too large beside the other panel
+    // icons (docs/DESIGN.md §8).
+    readonly property real speakerU: 0.92 * glyph.u
+    readonly property int litWaves: !glyph.volumeShown || glyph.clampedFraction <= 0.001 ? 0
+        : glyph.clampedFraction < 1 / 3 ? 1 : glyph.clampedFraction < 2 / 3 ? 2 : 3
+    function waveColor(wave) {
+        return glyph.tint(glyph.outlineOnly || wave <= glyph.litWaves ? 1.0 : glyph.trackOpacity);
+    }
 
     // Level fill: the chord's height and half-width (mockup fillPath()).
     readonly property real chordY: 12 + glyph.fillRadius - 2 * glyph.fillRadius * glyph.clampedFraction
@@ -137,44 +192,45 @@ Item {
             }
         }
 
-        // ---- Dial: track. 28 % under a level; the whole outline at
-        // 100 % when off or booting (the body's opacity dims it). ----
+        // ---- Dial, Needle, Knob: track. Faint under a level; the whole
+        // outline at 100 % when off or booting (the body's opacity dims
+        // it). ----
         Shape {
-            objectName: "dialTrack"
+            objectName: "arcTrack"
             anchors.fill: parent
-            visible: !glyph.isLevel && !glyph.noAmp
+            visible: glyph.hasArc && !glyph.noAmp
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 strokeColor: glyph.tint(glyph.outlineOnly ? 1.0 : glyph.trackOpacity)
-                strokeWidth: glyph.dialStroke * glyph.u
+                strokeWidth: glyph.arcStroke * glyph.u
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap
                 PathAngleArc {
                     centerX: 12 * glyph.u; centerY: 12 * glyph.u
-                    radiusX: glyph.ringRadius * glyph.u; radiusY: glyph.ringRadius * glyph.u
+                    radiusX: glyph.arcRadius * glyph.u; radiusY: glyph.arcRadius * glyph.u
                     startAngle: 135; sweepAngle: 270
                 }
             }
         }
 
-        // ---- Dial: level, from 135 deg clockwise. At the floor the SVG's
-        // zero-length dash still paints its round cap as a dot; the
-        // minimum sweep keeps that. ----
+        // ---- Dial, Needle, Knob: level, from 135 deg clockwise. At the
+        // floor the SVG's zero-length dash still paints its round cap as a
+        // dot; the minimum sweep keeps that. ----
         Shape {
-            objectName: "dialLevel"
+            objectName: "arcLevel"
             anchors.fill: parent
-            visible: !glyph.isLevel && glyph.volumeShown
+            visible: glyph.hasArc && glyph.volumeShown
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 strokeColor: glyph.tint(glyph.levelOpacity)
-                strokeWidth: glyph.dialStroke * glyph.u
+                strokeWidth: glyph.arcStroke * glyph.u
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap
                 PathAngleArc {
                     centerX: 12 * glyph.u; centerY: 12 * glyph.u
-                    radiusX: glyph.ringRadius * glyph.u; radiusY: glyph.ringRadius * glyph.u
+                    radiusX: glyph.arcRadius * glyph.u; radiusY: glyph.arcRadius * glyph.u
                     startAngle: 135; sweepAngle: Math.max(0.01, 270 * glyph.clampedFraction)
                 }
             }
@@ -184,7 +240,7 @@ Item {
         Shape {
             objectName: "dialHub"
             anchors.fill: parent
-            visible: !glyph.isLevel && !glyph.noAmp
+            visible: glyph.isDial && !glyph.noAmp
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
@@ -195,6 +251,109 @@ Item {
                     radiusX: glyph.hubRadius * glyph.u; radiusY: glyph.hubRadius * glyph.u
                     startAngle: 0; sweepAngle: 360
                 }
+            }
+        }
+
+        // ---- Needle: needle and hub in one outline. As two shapes they
+        // would show through each other whenever the body is dimmed. ----
+        Shape {
+            objectName: "needle"
+            anchors.fill: parent
+            visible: glyph.isNeedle && !glyph.noAmp
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: glyph.color
+                startX: glyph.pointerX(glyph.needleRoot, -1); startY: glyph.pointerY(glyph.needleRoot, -1)
+                PathLine { x: glyph.pointerX(glyph.needleLength, -1); y: glyph.pointerY(glyph.needleLength, -1) }
+                PathArc {
+                    x: glyph.pointerX(glyph.needleLength, 1); y: glyph.pointerY(glyph.needleLength, 1)
+                    radiusX: glyph.u; radiusY: glyph.u
+                }
+                PathLine { x: glyph.pointerX(glyph.needleRoot, 1); y: glyph.pointerY(glyph.needleRoot, 1) }
+                PathArc {
+                    x: glyph.pointerX(glyph.needleRoot, -1); y: glyph.pointerY(glyph.needleRoot, -1)
+                    radiusX: glyph.hubRadius * glyph.u; radiusY: glyph.hubRadius * glyph.u
+                    useLargeArc: true
+                }
+            }
+        }
+
+        // ---- Knob: the disc's outline with the notch in it. ----
+        Shape {
+            objectName: "knobDisc"
+            anchors.fill: parent
+            visible: glyph.isKnob && !glyph.noAmp
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: glyph.color
+                startX: glyph.pointerX(glyph.notchMouth, 1); startY: glyph.pointerY(glyph.notchMouth, 1)
+                PathArc {
+                    x: glyph.pointerX(glyph.notchMouth, -1); y: glyph.pointerY(glyph.notchMouth, -1)
+                    radiusX: glyph.fillRadius * glyph.u; radiusY: glyph.fillRadius * glyph.u
+                    useLargeArc: true
+                }
+                // The notch's inner end is round, radius 1.
+                PathLine { x: glyph.pointerX(1 + glyph.notchDepth, -1); y: glyph.pointerY(1 + glyph.notchDepth, -1) }
+                PathArc {
+                    x: glyph.pointerX(1 + glyph.notchDepth, 1); y: glyph.pointerY(1 + glyph.notchDepth, 1)
+                    radiusX: glyph.u; radiusY: glyph.u
+                    direction: PathArc.Counterclockwise
+                }
+                PathLine { x: glyph.pointerX(glyph.notchMouth, 1); y: glyph.pointerY(glyph.notchMouth, 1) }
+            }
+        }
+
+        // ---- Speaker: the body and the three waves, with the
+        // design's coordinates on a grid of its own, a little smaller. ----
+        Shape {
+            objectName: "speaker"
+            anchors.fill: parent
+            anchors.margins: 12 * (glyph.u - glyph.speakerU)
+            visible: glyph.isSpeaker && !glyph.noAmp
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: glyph.color
+                startX: 2.6 * glyph.speakerU; startY: 8.8 * glyph.speakerU
+                PathLine { x: 5.2 * glyph.speakerU; y: 8.8 * glyph.speakerU }
+                PathLine { x: 9.2 * glyph.speakerU; y: 5.05 * glyph.speakerU }
+                PathCubic { control1X: 9.8 * glyph.speakerU; control1Y: 4.55 * glyph.speakerU; control2X: 10.1 * glyph.speakerU; control2Y: 4.67 * glyph.speakerU; x: 10.1 * glyph.speakerU; y: 5.4 * glyph.speakerU }
+                PathLine { x: 10.1 * glyph.speakerU; y: 18.6 * glyph.speakerU }
+                PathCubic { control1X: 10.1 * glyph.speakerU; control1Y: 19.33 * glyph.speakerU; control2X: 9.8 * glyph.speakerU; control2Y: 19.45 * glyph.speakerU; x: 9.2 * glyph.speakerU; y: 18.95 * glyph.speakerU }
+                PathLine { x: 5.2 * glyph.speakerU; y: 15.2 * glyph.speakerU }
+                PathLine { x: 2.6 * glyph.speakerU; y: 15.2 * glyph.speakerU }
+                PathCubic { control1X: 2.13 * glyph.speakerU; control1Y: 15.2 * glyph.speakerU; control2X: 1.9 * glyph.speakerU; control2Y: 14.97 * glyph.speakerU; x: 1.9 * glyph.speakerU; y: 14.5 * glyph.speakerU }
+                PathLine { x: 1.9 * glyph.speakerU; y: 9.5 * glyph.speakerU }
+                PathCubic { control1X: 1.9 * glyph.speakerU; control1Y: 9.03 * glyph.speakerU; control2X: 2.13 * glyph.speakerU; control2Y: 8.8 * glyph.speakerU; x: 2.6 * glyph.speakerU; y: 8.8 * glyph.speakerU }
+            }
+            ShapePath {
+                strokeColor: glyph.waveColor(1)
+                strokeWidth: 1.7 * glyph.speakerU
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                startX: 12.95 * glyph.speakerU; startY: 9.6 * glyph.speakerU
+                PathArc { x: 12.95 * glyph.speakerU; y: 14.4 * glyph.speakerU; radiusX: 3.65 * glyph.speakerU; radiusY: 3.65 * glyph.speakerU }
+            }
+            ShapePath {
+                strokeColor: glyph.waveColor(2)
+                strokeWidth: 1.7 * glyph.speakerU
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                startX: 15.95 * glyph.speakerU; startY: 7 * glyph.speakerU
+                PathArc { x: 15.95 * glyph.speakerU; y: 17 * glyph.speakerU; radiusX: 7.85 * glyph.speakerU; radiusY: 7.85 * glyph.speakerU }
+            }
+            ShapePath {
+                strokeColor: glyph.waveColor(3)
+                strokeWidth: 1.7 * glyph.speakerU
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                startX: 18.95 * glyph.speakerU; startY: 4.6 * glyph.speakerU
+                PathArc { x: 18.95 * glyph.speakerU; y: 19.4 * glyph.speakerU; radiusX: 11.3 * glyph.speakerU; radiusY: 11.3 * glyph.speakerU }
             }
         }
 
@@ -292,7 +451,9 @@ Item {
             }
 
             MultiEffect {
+                objectName: "mutedBody"
                 anchors.fill: parent
+                opacity: glyph.mutedWholeOpacity
                 source: body
                 maskEnabled: true
                 maskSource: haloMask
