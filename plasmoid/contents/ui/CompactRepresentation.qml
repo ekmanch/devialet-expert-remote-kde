@@ -1,7 +1,7 @@
 // Panel icon: click toggles the flyout, middle-click toggles mute, and the
 // wheel steps the volume. No hover tooltip (docs/DESIGN.md §7). The icon
 // itself is PanelIcon.qml (docs/DESIGN.md §8). Keeps its
-// own small D-Bus mirror (AmpIp, DeviceName, ActiveSourceName) and its own
+// own small D-Bus mirror (AmpIp, ActiveSourceName) and its own
 // devialet-ctl DataSource. Cross-view state (volume/mute, volume range,
 // theme, power) comes from main.qml's root-anchored objects,
 // forwarded in as required properties and on to the flyout
@@ -32,11 +32,10 @@ MouseArea {
     required property string powerState
 
     // ---- Local mirror of the D-Bus state this icon needs. Volume and
-    // mute are read from pendingAmpState instead. All three are plain
-    // string scalars, so no unwrap ambiguity and no debounce. ----
+    // mute are read from pendingAmpState instead. Both are plain string
+    // scalars, so no unwrap ambiguity and no debounce. ----
     property string ampIp: ""
-    property string deviceName: ""
-    // Source name for the toast's source row.
+    // For the chime (isPcSourceActive()).
     property string activeSourceName: ""
 
     readonly property string devialetCtlCommand: "devialet-ctl"
@@ -90,10 +89,6 @@ MouseArea {
         root.chimePool[slot].connectSource(cmd);
     }
 
-    // The amp name the toast shows.
-    readonly property string ampDisplayName: root.deviceName !== "" ? root.deviceName : "Devialet"
-    readonly property string toastAmpName: root.ampIp === "" ? "No Amplifier" : root.ampDisplayName
-
     // 0..1 position of the shared volume for the toast's progress bar
     // and the panel icon. VolumeSettings.fractionFor() is the same math the flyout
     // slider uses, so the two can never disagree about the range.
@@ -127,8 +122,8 @@ MouseArea {
         // (docs/DESIGN.md §3).
         root.pendingAmpState.notifyVolume(clamped);
         // muted is already false here (notifyMute() writes synchronously),
-        // so one showVolume() covers both the unmute and the new volume.
-        volumeToast.showVolume(root.toastAmpName, root.activeSourceName, clamped, root.volumeFraction, root.pendingAmpState.muted);
+        // so one show() covers both the unmute and the new volume.
+        volumeToast.show(clamped, root.volumeFraction, root.pendingAmpState.muted);
         // One chime per paced step, no debounce (like plasma-pa's own
         // tone). Middle-click mute (toggleMute) deliberately does not chime.
         root.maybeChime(clamped);
@@ -142,7 +137,7 @@ MouseArea {
         const newMuted = !root.pendingAmpState.muted;
         exec.connectSource(root.devialetCtlCommand + " --ip " + root.ampIp + " mute " + (newMuted ? "on" : "off"));
         root.pendingAmpState.notifyMute(newMuted);
-        volumeToast.showMute(root.toastAmpName, root.activeSourceName, newMuted, root.volumeFraction);
+        volumeToast.show(root.pendingAmpState.volumeDb, root.volumeFraction, newMuted);
     }
 
     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
@@ -258,11 +253,10 @@ MouseArea {
     Connections {
         target: root.pendingAmpState
         function onExternalVolumeCommand(db) {
-            volumeToast.showVolume(root.toastAmpName, root.activeSourceName, db,
-                root.volumeSettings.fractionFor(db), root.pendingAmpState.muted);
+            volumeToast.show(db, root.volumeSettings.fractionFor(db), root.pendingAmpState.muted);
         }
         function onExternalMuteCommand(muted) {
-            volumeToast.showMute(root.toastAmpName, root.activeSourceName, muted, root.volumeFraction);
+            volumeToast.show(root.pendingAmpState.volumeDb, root.volumeFraction, muted);
         }
     }
 
@@ -331,7 +325,6 @@ MouseArea {
 
         onRefreshed: {
             root.ampIp = root.unwrap(properties.AmpIp, "");
-            root.deviceName = root.unwrap(properties.DeviceName, "");
             root.activeSourceName = root.unwrap(properties.ActiveSourceName, "");
         }
 
@@ -339,7 +332,6 @@ MouseArea {
         // them only through pendingAmpState.
         onPropertiesChanged: (interfaceName, changed, invalidated) => {
             if ("AmpIp" in changed) root.ampIp = root.unwrap(changed.AmpIp, root.ampIp);
-            if ("DeviceName" in changed) root.deviceName = root.unwrap(changed.DeviceName, root.deviceName);
             if ("ActiveSourceName" in changed) root.activeSourceName = root.unwrap(changed.ActiveSourceName, root.activeSourceName);
         }
     }

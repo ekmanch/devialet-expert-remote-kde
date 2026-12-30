@@ -257,12 +257,15 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 - [x] 20.6.0 Panel number in Manrope with tabular digits, its "dB" in Figtree, behaviour unchanged. The design shows the number in Figtree; Manrope was chosen on the real panel (2026-12-30).
 - [x] 20.7.0 Tests and docs. QtTest for the store (first run, migration, bad values, limits, restore) and the settings view, updated geometry tests, new harness allowlist for the four themes. Rewrite `docs/DESIGN.md` §4 and §6, and update `CLAUDE.md` (layout, design file pages, config notes), the README text and screenshots, and the AUR package: `PKGBUILD` installs the Figtree, Manrope and Lucide licence texts (ISC, partly MIT). It builds from the next release tag on, because v1.2.0 does not have those files.
 - [ ] 20.8.0 Owner check on the real desktop and amp. **Remind the owner to look specifically at the edge of the flyout with its shadow (20.9.0), in all four themes.** Also: the main and settings views on a left and a right panel (not covered by 20.0.0; both are the same size, so the flyout must not move or resize), all four themes over a bright and a dark window, volume spans of 15, 30 and 42 dB, horizontal and vertical panel, 100% and a fractional scale, keyboard only, migration from the installed version, and every setting surviving a Plasma restart.
-- [x] 20.9.0 Shadow around the flyout, in all four themes, with the design's values. KWin draws it outside the window, so force-blur has no transparent margins to show as a box (`docs/DESIGN.md` §9). That needs a small C++ plugin, `shadow-plugin/`, the one exception to "no C++"; without it the flyout just has no shadow. The OSD keeps none.
+- [x] 20.9.0 Shadow around the flyout, in all four themes, with the design's values. KWin draws it outside the window, so force-blur has no transparent margins to show as a box (`docs/DESIGN.md` §9). That needs a small C++ plugin, `shadow-plugin/`, the one exception to "no C++"; without it the flyout just has no shadow. The OSD got its shadow with the new design below.
 
 ## After Phase 20
 
+- [x] New volume OSD from the "Volume OSD › …" frames, in all four themes, with the design's shadow and its own blur region (`docs/DESIGN.md` §6). The old palettes, gold effects, Space Grotesk and JetBrains Mono are gone.
 - [x] Steel blue (`#688AA8`) as the Light theme's accent
 - [x] Hidden setting: a custom accent colour per theme, only in the conf file
+- [ ] Owner check of the OSD in the live widget, in all four themes: its edge over the usual windows and wallpapers, and scrolling fast
+- [ ] New README pictures: `osd.png` shows the old OSD, `themes.png` the old Light slider
 
 ## Later
 

@@ -1,5 +1,5 @@
-// The flyout's background: a rounded rectangle filled along a 165 degree line
-// from surfaceTop to surfaceEnd (design, Foundations page). Only Dark has two
+// The background of the flyout and the OSD: a rounded rectangle filled along a
+// line from surfaceTop to surfaceEnd (design, Foundations page). Only Dark has two
 // different colours; in the other themes the fill is flat.
 //
 // A Shape because Rectangle.gradient only runs straight down or across. The
@@ -15,7 +15,9 @@ Shape {
     required property FlyoutPalette colors
     property real radius: 0
 
-    readonly property real angle: 165 * Math.PI / 180
+    // Of the gradient, as in CSS: 180 is straight down.
+    property real degrees: 165
+    readonly property real angle: surface.degrees * Math.PI / 180
     readonly property real dirX: Math.sin(surface.angle)
     readonly property real dirY: -Math.cos(surface.angle)
     readonly property real halfLine: (Math.abs(surface.width * surface.dirX) + Math.abs(surface.height * surface.dirY)) / 2

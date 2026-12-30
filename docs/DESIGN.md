@@ -4,7 +4,7 @@ How the widget works and why: the settled decisions. Each rule is stated with it
 
 ## 1. Architecture
 
-**Rust + QML, with one exception: `shadow-plugin/`.** A small C++ QML module (Qt Quick and KWindowSystem, built with CMake) that gives the flyout its shadow, because KWin's shadow interface can only be reached from C++ (§9; the owner's call on 2026-12-30). It draws the shadow and does nothing else, and the widget must work without it. No other C++ and no other use of CMake: if a design seems to need more (cxx-qt or similar), stop and flag it.
+**Rust + QML, with one exception: `shadow-plugin/`.** A small C++ QML module (Qt Quick and KWindowSystem, built with CMake) that gives the flyout and the OSD their shadow and lets the OSD ask for its own blur, because KWin's interfaces for both can only be reached from C++ (§9; the shadow was the owner's call on 2026-12-30). It does nothing else, and the widget must work without it. No other C++ and no other use of CMake: if a design seems to need more (cxx-qt or similar), stop and flag it.
 
 **Panel-pinned applet, not a system tray item.** The tray hosts every applet inside its own shared popup, which draws a back-arrow and title row that no hosted applet can remove; the flyout must be our own panel, edge to edge. `metadata.json` therefore has no `X-Plasma-NotificationArea*` keys (they are what makes an applet tray-eligible). The user adds the widget through "Add Widgets", like Digital Clock.
 
@@ -101,11 +101,11 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system`). Follow system picks Light or Dark only. The theme covers the flyout, settings view included, and the OSD; the panel icon follows the Plasma theme instead (section 8). `docs/context-on-light-theme-arc-phase-17.md` records how the first light theme came about; most of what it styles is gone.
 
-**`ThemeSettings.qml` picks the palettes** (root-anchored, so the flyout and the OSD can never disagree): `flyoutPalette`, one of four, and `osdPalette`, one of two. The two are separate types and share no colours: the flyout has the Phase 20 design, the OSD keeps the look it had before.
+**`ThemeSettings.qml` picks the palettes** (root-anchored, so the flyout and the OSD can never disagree): `flyoutPalette`, one of four, colours both.
 
 **Follow system** reads the XDG portal's `org.freedesktop.appearance color-scheme` once plus a change watcher (`SystemScheme.qml`): `1` dark, `2` light; anything else, an error or no reply in 2 s falls back to `Kirigami.Theme.backgroundColor`'s brightness. Starts dark.
 
-**Every colour is a typed `required` token,** and `Theme.qml` holds none (fonts, sizes, radii, opacities and the OSD's icon map). A forgotten colour is an error when the palette loads, not a black item later. A new colour is a new token in every palette of its type, never a literal in a component. Branch on `colors.isLight` only for a different shape or mechanism (a bolder icon, a gradient or effect against a flat fill), never to choose between two colours.
+**Every colour is a typed `required` token,** and `Theme.qml` holds none (fonts, sizes, radii and opacities). A forgotten colour is an error when the palette loads, not a black item later. A new colour is a new token in every palette of its type, never a literal in a component. Branch on `colors.isLight` only for a different shape or mechanism (a bolder icon, a gradient or effect against a flat fill), never to choose between two colours.
 
 **A custom accent per theme is hidden on purpose:** `accentLight`, `accentDark`, `accentGlass` and `accentFrosted` in the settings file, set by hand and not shown in the settings. `SettingsStore.accents` only reads them. They are not among its settings, so it never writes, repairs or resets them: a typo stays in the file to be corrected, and Restore defaults leaves them alone. Each palette binds the tokens that show its accent to `accent`: the slider's fill and handle in Light, where Mute and the play button stay amber, and everything champagne in the other three.
 
@@ -129,11 +129,18 @@ Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system
 
 ### OSD
 
-**Its own look, in light and dark** (`ColorPalette.qml`, `LightPalette.qml`, `DarkPalette.qml`): light on Light, dark on the other three. Opaque white in light, with darker dim and faint text the owner chose, and a fixed 0.94 gradient in dark.
+**A 320 × 56 pill in the theme's own colours and fonts** (`VolumeToastCard.qml`, its window is `VolumeToast.qml`): icon, level bar and volume, and no words. Muting changes the icon and dims the bar, and the volume stays. Nothing moves with the volume or a mute: every part has a fixed place, and the number is right-aligned with equally wide digits. When it appears, its 1.8 s and its place are Plasma's own OSD's.
 
-**Gold effects,** in light only (`GradientMask`, `GradientText`, `CardShadow`, all `MultiEffect`). The panel icon's mute slash is a `MultiEffect` mask by the same rules:
-1. Build effect items in a `Loader { active: colors.isLight }` with layers on from creation; toggling `layer.enabled` later stopped masking after a theme flip. Keep the plain item in the layout with transparent text and paint over it, so geometry is identical in both themes.
-2. Soften the mask edge on solid strokes and text (`maskThresholdMin` 0.5, `maskSpreadAtMin` 1.0); the default is a hard, jagged cut. A blurred shadow's cut-out (`CardShadow`) doesn't need it: measured, the straight edges are identical and the corners differ by at most 10/255. Do not force `layer.textureSize`.
+**It asks for its own blur, unlike the flyout** (`ownBlur` in the shadow plugin; why the flyout does not is in section 7). Better Blur DX has one corner radius for all force-blurred windows, the flyout's 16, and with that the blur shows outside the OSD's round ends of 28, in all four themes. It leaves a Plasma window that asks for blur itself alone, so the OSD asks for exactly the pixels inside its card.
+- Checked on the real desktop (HDR, Better Blur DX) and in a hidden session at 100, 125, 150 and 200 %: no blur outside the ends, in any theme. In Glass and Frosted the blur ends in small steps just inside the edge, at most one logical pixel from it. That shows only over a hard contrast.
+- `PlasmaCore.Dialog` takes the request back every time the window is shown, so the plugin repeats it, and asks for a new frame: without one the request never takes effect. The first showing looks right without that, so test the second.
+- KWin's own blur effect follows the request too, so there the OSD is blurred and the flyout is not. Without the plugin the OSD has no shadow, and the blur of a force-blurred plasmashell shows at its corners again.
+
+### Effects
+
+The panel icon's mute slash is a `MultiEffect` mask, built by these rules, which come from the first light theme's gold effects:
+1. Build effect items in a `Loader` with layers on from creation; toggling `layer.enabled` later stopped masking.
+2. Soften the mask edge on solid strokes and text (`maskThresholdMin` 0.5, `maskSpreadAtMin` 1.0); the default is a hard, jagged cut. Do not force `layer.textureSize`.
 3. A shadowed MultiEffect keeps its creation-time geometry: toggle the shadow after every size change, and test any resizable effect item through a resize.
 4. Mask and shadow need two stages; one MultiEffect doing both misaligns the mask.
 
@@ -145,7 +152,7 @@ Offscreen rendering uses the software scenegraph and paints effects blank, so pi
 
 **Flyout radius stays 16 px**, on the main and the settings view (the older mockups draw 12, the Phase 20 design 16; the owner confirmed 16 on 2026-12-28; it matches Better Blur DX's corner radius and the 7.14.0 precedent). The old Darkly corner seam came from Darkly's Bezier frame corner under our circular one; the `NoBackground` Dialog removed the frame, so it is gone. Don't hand-replicate a theme's corner curve.
 
-**No blur setting, and the flyout does not ask for blur.** `KWindowEffects::enableBlurBehind` is C++ only, and the shadow plugin does not use it on purpose: a requested region consists of whole logical pixels, so at 200 % the blur ends in steps of two screen pixels along the round corners (tried on 2026-12-30), while Better Blur DX rounds a force-blurred window smoothly. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the theme is the only appearance control we own.
+**No blur setting, and the flyout does not ask for blur.** `KWindowEffects::enableBlurBehind` is C++ only, and the shadow plugin uses it for the OSD alone (section 6), not for the flyout: a requested region consists of whole logical pixels, so at 200 % the blur ends in steps of two screen pixels along the round corners (tried on 2026-12-30), while Better Blur DX rounds a force-blurred window smoothly. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the theme is the only appearance control we own.
 
 **Real transparency is impossible on a shell-managed popup** (`AppletPopup` has no `NoBackground`; a theme's translucent frame is the theme's doing), which is why the flyout is a hand-built `Dialog` (section 3).
 
@@ -186,8 +193,8 @@ Measured on 2026-12-28 with the throwaway applet in `tools/spike-flyout-20/` (Pl
 - **The flyout paints the rest itself,** a thin sliver between the card's round corners and KWin's part, inside its own window at the screen's resolution. Without it a light arc stays along each corner.
 - Along the straight edges the first screen pixel stays too light and the second too dark, by about 5 % opacity. That is KWin's scaling too; it shows only when magnified.
 - The shadow also falls on the panel: hardly visible with the panel at the top, stronger at the bottom, where it points at the panel.
-- `FlyoutShadow.qml` is the only file that imports the plugin, and a `Loader` loads it. Without the plugin the flyout has no shadow and nothing else changes.
-- The OSD has none.
+- Only `FlyoutShadow.qml` and `OsdShadow.qml` import the plugin, each loaded by a `Loader`. Without the plugin the flyout has no shadow and nothing else changes.
+- The OSD's shadow works the same way, with its own two layers from the design, equal in all four themes. Its ends are half circles, so there is no straight part between two corner tiles: they are one pixel shorter than the radius.
 
 **The flyout can change size while open.** 342 × 316 and 320 × 243 were switched 20 times on the top panel and 25 times on the bottom one. In the 60 fps recordings, 6 and 7 of those switches had one in-between frame: the new content stretched or cut to the old size, or the new width still at the old position (11 px sideways). The rest changed in one step. The height causes such a frame as well, so equal widths would not remove it. **Decided on 2026-12-29:** the settings view is 320 × 243 like the main view, so the flyout never changes size while open. Should that ever change: raise the `Layout.maximum*` hints before the minimums when growing and lower the minimums first when shrinking: KWin ends the client with a protocol error if a commit ever has minimum > maximum. Left and right panels are checked in 20.8.0.
 

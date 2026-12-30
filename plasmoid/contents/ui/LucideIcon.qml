@@ -5,7 +5,8 @@
 // on the 24 grid, 2 for plus, minus, check and circle-alert. Where the design
 // uses an icon in more than one weight there is a second file: check-light is
 // 1.75, power-bold is 2, minus-bold and plus-bold (the small ones in the
-// settings) are 3. arrow-up-right is 1.25, for its one place, at 18 px.
+// settings) are 3. arrow-up-right is 1.25, for its one place, at 18 px. The
+// OSD's speakers (volume, volume-1, volume-2, volume-x-osd) are 1.8.
 //
 // Not a Kirigami.Icon: in plasmashell that one looks a file's name up in the
 // icon theme first, so a theme with a "settings" icon of its own (Tela) put

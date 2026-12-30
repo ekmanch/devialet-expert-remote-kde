@@ -7,8 +7,8 @@ Expert Pro 140 amplifier over UDP — an icon a user drags directly onto
 their panel via "Add Widgets" (like Digital Clock or Compact Pager), not a
 system tray item. Companion project to an existing Android app and an
 in-progress Flutter app for the same amplifier — same protocol, different
-platform. Rust + QML; the only C++ is `shadow-plugin/`, for the flyout's
-shadow (`docs/DESIGN.md` §1).
+platform. Rust + QML; the only C++ is `shadow-plugin/`, for the shadow
+of the flyout and the OSD (`docs/DESIGN.md` §1).
 
 ## Background
 
@@ -118,7 +118,7 @@ Mode/Bass/Treble (UDP bytes not reverse-engineered).
     scrolling), `tst_SettingsStore.qml` (first run, the copy from Plasma's
     storage, bad values, the limits), `tst_Settings.qml` (the settings view
     by mouse, keyboard and side-scroll), `tst_PanelIcon.qml` (every number
-    fits its reserved width).
+    fits its reserved width), `tst_VolumeToast.qml` (nothing in the OSD moves).
   - Geometry assertions only: offscreen renders effects blank
     (`docs/DESIGN.md` §6, capture rule).
 - Flyout harness: `tools/flyout-harness/harness.py` (Wayland, `spectacle`
@@ -329,9 +329,9 @@ devialet-expert-remote-kde/
 │       ├── config/                 # main.xml only: the old settings, read
 │       │                           #   once on the first run (DESIGN.md §4)
 │       ├── fonts/                  # one file per weight in use
-│       └── icons/                  # Lucide (flyout), volume icons (OSD)
-├── shadow-plugin/                  # the flyout's shadow: C++ QML module, the
-│                                   #   only C++ here (docs/DESIGN.md §1, §9)
+│       └── icons/                  # Lucide (flyout and OSD)
+├── shadow-plugin/                  # shadow of the flyout and the OSD: C++ QML
+│                                   #   module, the only C++ here (DESIGN.md §1)
 ├── assets/                         # source-only fonts and icons, outside the
 │                                   #   KPackage payload (the plasmoid bundles
 │                                   #   its own copies); hicolor/ holds the

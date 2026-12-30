@@ -3,7 +3,7 @@
 # AUR package for the Devialet Expert Pro KDE Plasma 6 widget. Installs under
 # /usr on its own (no install.sh, no kpackagetool6): the plasmoid to
 # /usr/share/plasma/plasmoids/<KPlugin.Id>/, the Add Widgets picker icon to
-# hicolor, the three Rust binaries to /usr/bin, the flyout's shadow plugin to
+# hicolor, the three Rust binaries to /usr/bin, the shadow plugin to
 # Qt's QML folder and the daemon's systemd --user unit to
 # /usr/lib/systemd/user/. The unit is NOT enabled by the package (see
 # the .install message); the user enables it, or the widget's "Launch at
@@ -86,19 +86,15 @@ package() {
   install -Dm0644 "assets/icons/hicolor/scalable/apps/$_plasmoid.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/$_plasmoid.svg"
 
-  # MIT for the project; SIL OFL 1.1 for the four bundled font families, one
+  # MIT for the project; SIL OFL 1.1 for the two bundled font families, one
   # copy each from the family's own folder under assets/fonts/; ISC, and MIT
   # for some of them, for the bundled Lucide icons. Each text names its own
   # copyright holders, so all of them ship here.
   install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
   install -Dm0644 assets/fonts/figtree/OFL.txt \
     "$pkgdir/usr/share/licenses/$pkgname/OFL-Figtree.txt"
-  install -Dm0644 assets/fonts/jetBrains-mono/OFL.txt \
-    "$pkgdir/usr/share/licenses/$pkgname/OFL-JetBrainsMono.txt"
   install -Dm0644 assets/fonts/manrope/OFL.txt \
     "$pkgdir/usr/share/licenses/$pkgname/OFL-Manrope.txt"
-  install -Dm0644 assets/fonts/space-grotesk/OFL.txt \
-    "$pkgdir/usr/share/licenses/$pkgname/OFL-SpaceGrotesk.txt"
   install -Dm0644 assets/icons/lucide/LICENSE \
     "$pkgdir/usr/share/licenses/$pkgname/Lucide.txt"
   install -Dm0644 -t "$pkgdir/usr/share/doc/$pkgname/" README.md

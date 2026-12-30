@@ -16,7 +16,7 @@ Control your Devialet Expert Pro amplifier from your Plasma panel — volume, so
 - **Source switching** — pick any of the amplifier's inputs from the flyout; the configured startup volume is applied after every switch and after every power-on the widget sees, whether started from the widget, a phone app, the remote or the front panel.
 - **Power on and off** from the flyout, with the amplifier's real state reflected as it boots.
 - **Volume feedback chime** — an optional short tone on every scroll tick, taken from your desktop's sound theme, a theme of your choice, or a custom file.
-- **Volume OSD** — adjustments from the panel icon show a brief on-screen confirmation with the amp, source and level.
+- **Volume OSD** — adjustments from the panel icon show a brief on-screen confirmation of the new level, in the widget's theme.
 - **Configurable limits** — a slider floor, an absolute volume ceiling the amplifier is never sent past, a scroll step of 0.5, 1 or 2 dB, and a startup volume.
 - **Four themes** — Light, Dark, and the see-through Glass and Frosted, or let the widget follow your desktop's light or dark color scheme.
 - **Panel icon with the volume** — five styles that show the level (a dial, a filling ring, a needle, a knob or a speaker), with the volume in dB beside it if you like.
@@ -27,7 +27,7 @@ Control your Devialet Expert Pro amplifier from your Plasma panel — volume, so
 
 The widget is a normal panel applet: drag it onto any panel via **Add Widgets**, click it for the flyout, scroll it for volume.
 
-The flyout is shown here in the **Glass** theme, except where noted. The blur is not part of the widget. It comes from [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), a third-party KWin effect: add `org.kde.plasmashell` to the windows it blurs, with a corner radius of 16. Without it, Glass and Frosted are see-through but not blurred. Dark and Light are solid and look the same either way.
+The flyout is shown here in the **Glass** theme, except where noted. The blur is not part of the widget. It comes from [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), a third-party KWin effect: add `org.kde.plasmashell` to the windows it blurs, with a corner radius of 16. Without it, Glass and Frosted are see-through but not blurred. Dark and Light are solid and look the same either way. The volume OSD asks for its blur itself, so KWin's own blur effect is enough for that one.
 
 ### The flyout
 
@@ -78,7 +78,7 @@ The flyout is shown here in the **Glass** theme, except where noted. The blur is
 | KDE Plasma | 6.0 or later |
 | systemd | user session (`systemctl --user`), for the background daemon |
 | Rust toolchain | `cargo` — the installer builds the three binaries from source |
-| CMake and a C++ compiler | for the flyout's shadow, a small plugin the installer builds; also needs the development files of Qt 6 Declarative and KWindowSystem, which on Arch come with Plasma (elsewhere `-dev` / `-devel` packages) |
+| CMake and a C++ compiler | for the shadow of the flyout and the OSD, a small plugin the installer builds; also needs the development files of Qt 6 Declarative and KWindowSystem, which on Arch come with Plasma (elsewhere `-dev` / `-devel` packages) |
 | `kpackagetool6`, `jq`, `sudo` | used by the installer; `kpackagetool6` ships with Plasma (package `kpackage` on Arch) |
 | Devialet Expert Pro | on the same LAN as this machine; developed and tested on an Expert 140 Pro, protocol shared across the Expert / Expert Pro line |
 
@@ -124,7 +124,7 @@ Three small parts in Rust and QML, and a C++ plugin for one detail:
 - **The plasmoid** (`plasmoid/`) — QML for the panel icon, the flyout with its settings, and the OSD.
 - **`devialet-remote-daemon`** — a small Rust service, run by `systemd --user`, that listens for the amplifier's UDP status broadcasts and publishes the current state over D-Bus. The plasmoid reads that state via property change notifications, so nothing polls.
 - **`devialet-ctl`** — a single-shot Rust command the plasmoid runs for each action (volume, mute, power, source), sending one UDP command packet to the amplifier. `devialet-chime` plays the volume feedback tone the same way.
-- **The shadow plugin** (`shadow-plugin/`) — asks KWin to draw the shadow around the flyout, which QML cannot do. Without it the flyout works the same, just with no shadow.
+- **The shadow plugin** (`shadow-plugin/`) — asks KWin to draw the shadow around the flyout and the OSD, and to blur only what is behind the OSD's round shape, which QML cannot do. Without it both work the same, just with no shadow.
 
 Packet building and parsing live in a dependency-free protocol crate (`crates/protocol`), shared by the daemon and the CLI and covered by byte-exact tests. The protocol itself is documented in [`docs/protocol.md`](docs/protocol.md).
 
