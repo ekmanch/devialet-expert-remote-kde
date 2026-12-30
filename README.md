@@ -78,12 +78,13 @@ The flyout is shown here in the **Glass** theme, except where noted. The blur is
 | KDE Plasma | 6.0 or later |
 | systemd | user session (`systemctl --user`), for the background daemon |
 | Rust toolchain | `cargo` — the installer builds the three binaries from source |
+| CMake and a C++ compiler | for the flyout's shadow, a small plugin the installer builds; also needs the development files of Qt 6 Declarative and KWindowSystem, which on Arch come with Plasma (elsewhere `-dev` / `-devel` packages) |
 | `kpackagetool6`, `jq`, `sudo` | used by the installer; `kpackagetool6` ships with Plasma (package `kpackage` on Arch) |
 | Devialet Expert Pro | on the same LAN as this machine; developed and tested on an Expert 140 Pro, protocol shared across the Expert / Expert Pro line |
 
 ## Install
 
-Clone the repository and run the installer. It builds the binaries, installs them to `/usr/local/bin` (the only step that asks for `sudo`), installs and starts the daemon's `systemd --user` unit, and installs the plasmoid. It is safe to re-run after pulling changes — every step is idempotent, and it only restarts the daemon when the binary actually changed.
+Clone the repository and run the installer. It builds the binaries, installs them to `/usr/local/bin`, installs and starts the daemon's `systemd --user` unit, installs the plasmoid, and builds the flyout's shadow plugin and installs it into Qt's QML folder. The first and the last step ask for `sudo`. It is safe to re-run after pulling changes — every step is idempotent, and it only restarts the daemon when the binary actually changed.
 
 ```
 git clone https://github.com/ekmanch/devialet-expert-remote-kde.git
@@ -99,7 +100,7 @@ The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The fi
 
 ## Uninstall
 
-`uninstall.sh` stops **and** disables the background daemon (`systemctl --user disable --now`) and deletes its unit file, removes the plasmoid and its picker icon, and deletes the three binaries from `/usr/local/bin` — so nothing keeps running after it's gone. It is safe to re-run; anything already removed is skipped.
+`uninstall.sh` stops **and** disables the background daemon (`systemctl --user disable --now`) and deletes its unit file, removes the plasmoid and its picker icon, and deletes the shadow plugin and the three binaries — so nothing keeps running after it's gone. It is safe to re-run; anything already removed is skipped.
 
 ```
 ./uninstall.sh
@@ -109,11 +110,12 @@ Two things are deliberately left in place, and named when the script finishes: t
 
 ## Architecture
 
-Three small parts, Rust and QML only, no C++:
+Three small parts in Rust and QML, and a C++ plugin for one detail:
 
 - **The plasmoid** (`plasmoid/`) — QML for the panel icon, the flyout with its settings, and the OSD.
 - **`devialet-remote-daemon`** — a small Rust service, run by `systemd --user`, that listens for the amplifier's UDP status broadcasts and publishes the current state over D-Bus. The plasmoid reads that state via property change notifications, so nothing polls.
 - **`devialet-ctl`** — a single-shot Rust command the plasmoid runs for each action (volume, mute, power, source), sending one UDP command packet to the amplifier. `devialet-chime` plays the volume feedback tone the same way.
+- **The shadow plugin** (`shadow-plugin/`) — asks KWin to draw the shadow around the flyout, which QML cannot do. Without it the flyout works the same, just with no shadow.
 
 Packet building and parsing live in a dependency-free protocol crate (`crates/protocol`), shared by the daemon and the CLI and covered by byte-exact tests. The protocol itself is documented in [`docs/protocol.md`](docs/protocol.md).
 

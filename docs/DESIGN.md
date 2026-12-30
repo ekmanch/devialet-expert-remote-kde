@@ -4,7 +4,7 @@ How the widget works and why: the settled decisions. Each rule is stated with it
 
 ## 1. Architecture
 
-**Rust + QML only; no C++, no CMake.** A hard constraint. If a design seems to need C++ (cxx-qt or similar), stop and flag it.
+**Rust + QML, with one exception: `shadow-plugin/`.** A small C++ QML module (Qt Quick and KWindowSystem, built with CMake) that gives the flyout its shadow, because KWin's shadow interface can only be reached from C++ (§9; the owner's call on 2026-12-30). It draws the shadow and does nothing else, and the widget must work without it. No other C++ and no other use of CMake: if a design seems to need more (cxx-qt or similar), stop and flag it.
 
 **Panel-pinned applet, not a system tray item.** The tray hosts every applet inside its own shared popup, which draws a back-arrow and title row that no hosted applet can remove; the flyout must be our own panel, edge to edge. `metadata.json` therefore has no `X-Plasma-NotificationArea*` keys (they are what makes an applet tray-eligible). The user adds the widget through "Add Widgets", like Digital Clock.
 
@@ -18,11 +18,13 @@ How the widget works and why: the settled decisions. Each rule is stated with it
 
 **The daemon runs as a `systemd --user` unit**, `Restart=on-failure`, wanted by the Plasma session. Not XDG autostart: the daemon needs crash recovery and a queryable state (`systemctl --user is-active / is-enabled`).
 
-**In-process alternative (cxx-qt plugin inside plasmashell) rejected.** A crash would take down the whole panel, Rust panics across the FFI boundary are undefined behaviour unless guarded at every entry, and plugins have no hot reload. Do not revisit without a new reason.
+**In-process alternative (daemon and protocol as a cxx-qt plugin inside plasmashell) rejected.** A crash would take down the whole panel, Rust panics across the FFI boundary are undefined behaviour unless guarded at every entry, and plugins have no hot reload. Do not revisit without a new reason. The shadow plugin does run inside plasmashell, which is one more reason to keep it small: no I/O, no threads, no state of the amp.
 
-**Binaries are installed by copy to `/usr/local/bin`.** It is on every default `PATH` on Arch (login shells, SDDM, systemd's `ExecStart` search path); `~/.local/bin` is not (it only appears through fish), and `cargo install` writes state and is Arch's fallback, not its rule. Because systemd resolves a bare `ExecStart=` against `/usr/local/bin`, the unit file uses `ExecStart=devialet-remote-daemon` and serves both `install.sh` and the AUR package unchanged. `./install.sh` runs `scripts/install-binaries.sh` → `install-daemon-unit.sh` → `install-plasmoid.sh`; the exit code is the failing step, no rollback, each step leaves a valid state.
+**Binaries are installed by copy to `/usr/local/bin`.** It is on every default `PATH` on Arch (login shells, SDDM, systemd's `ExecStart` search path); `~/.local/bin` is not (it only appears through fish), and `cargo install` writes state and is Arch's fallback, not its rule. Because systemd resolves a bare `ExecStart=` against `/usr/local/bin`, the unit file uses `ExecStart=devialet-remote-daemon` and serves both `install.sh` and the AUR package unchanged. `./install.sh` runs `scripts/install-binaries.sh` → `install-daemon-unit.sh` → `install-plasmoid.sh` → `install-shadow-plugin.sh`; the exit code is the failing step, no rollback, each step leaves a valid state.
 
-**The AUR package (`packaging/aur/`) is a separate install path.** It installs under `/usr` itself (plasmoid to `/usr/share/plasma/plasmoids/<id>/`, binaries to `/usr/bin` via `cargo build --frozen --release` + `install`, unit to `/usr/lib/systemd/user/`), never calls `install.sh`, and its `.install` hook only prints the `systemctl --user enable --now` line. The source is the git tag with a `makepkg -g` checksum of `git archive`, not GitHub's tarball, so anything `package()` uses must be committed before tagging.
+**The shadow plugin goes into Qt's own QML folder** (`/usr/lib/qt6/qml/com/ekmanch/devialetremote/` on Arch), from `install.sh` too. plasmashell searches no other place without `QML_IMPORT_PATH` in its environment, which would take a login script and a new login. `install.sh` does it last, because everything else works without it.
+
+**The AUR package (`packaging/aur/`) is a separate install path.** It installs under `/usr` itself (plasmoid to `/usr/share/plasma/plasmoids/<id>/`, binaries to `/usr/bin` via `cargo build --frozen --release` + `install`, the shadow plugin with `cmake --install`, unit to `/usr/lib/systemd/user/`), never calls `install.sh`, and its `.install` hook only prints the `systemctl --user enable --now` line. The source is the git tag with a `makepkg -g` checksum of `git archive`, not GitHub's tarball, so anything `package()` uses must be committed before tagging.
 
 **KDE Store distribution is not possible.** A `.plasmoid` can only carry the plasmoid, not the daemon, the CLI or the unit (Phase 15, abandoned).
 
@@ -141,7 +143,7 @@ Offscreen rendering uses the software scenegraph and paints effects blank, so pi
 
 **Flyout radius stays 16 px**, on the main and the settings view (the older mockups draw 12, the Phase 20 design 16; the owner confirmed 16 on 2026-12-28; it matches Better Blur DX's corner radius and the 7.14.0 precedent). The old Darkly corner seam came from Darkly's Bezier frame corner under our circular one; the `NoBackground` Dialog removed the frame, so it is gone. Don't hand-replicate a theme's corner curve.
 
-**No blur setting.** Real blur needs `KWindowEffects::enableBlurBehind`, which is C++ only. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the theme is the only appearance control we own.
+**No blur setting, and the flyout does not ask for blur.** `KWindowEffects::enableBlurBehind` is C++ only, and the shadow plugin does not use it on purpose: a requested region consists of whole logical pixels, so at 200 % the blur ends in steps of two screen pixels along the round corners (tried on 2026-12-30), while Better Blur DX rounds a force-blurred window smoothly. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the theme is the only appearance control we own.
 
 **Real transparency is impossible on a shell-managed popup** (`AppletPopup` has no `NoBackground`; a theme's translucent frame is the theme's doing), which is why the flyout is a hand-built `Dialog` (section 3).
 
@@ -175,7 +177,15 @@ Spec: the "Panel icon" page in `devialet-desktop.figcraft` (`devialet-expert-rem
 
 Measured on 2026-12-28 with the throwaway applet in `tools/spike-flyout-20/` (Plasma 6.8.4, Qt 6.12.1, Better Blur DX 2.6.0 with `org.kde.plasmashell` force-blurred, 200 % scale).
 
-**A shadow drawn inside the flyout window shows as a blurred box, in all four themes.** Better Blur DX blurs the whole rectangle of a force-blurred window that requests no blur of its own, transparent margins included, and matches by window class, so Light and Dark get the box too. The widget cannot detect it. Shadows inside the card (slider thumb, menus) are unaffected. **Decided for now:** no shadow around the flyout in any theme, to be revisited in 20.9.0. Without the margins, all four themes look clean at radius 16.
+**A shadow drawn inside the flyout window shows as a blurred box, in all four themes.** Better Blur DX blurs the whole rectangle of a force-blurred window that requests no blur of its own, transparent margins included, and matches by window class, so Light and Dark get the box too. The widget cannot detect it. Shadows inside the card (slider thumb, menus) are unaffected.
+
+**So KWin draws the flyout's shadow, outside the window** (`KWindowShadow`, in `shadow-plugin/`; decided on 2026-12-30). The window stays 320 × 243 without margins, there is no box, and it is the same in all four themes. The values are the design's two drop shadows, `shadowWide` and `shadowTight` in the palettes: weaker in Light, equal in the other three. Checked on the real desktop (HDR, Better Blur DX) and in a hidden session at 100, 125, 150 and 200 %. What to know before changing it:
+- **Nothing of it may lie under the card,** or it shows through Glass and Frosted. One pixel of a KWin shadow tile is one *logical* pixel at every scale, smoothed when scaled up (KWin 6.8.4), so KWin cannot cut the shadow along a round corner finely enough: it gets only the pixels the card does not touch.
+- **The flyout paints the rest itself,** a thin sliver between the card's round corners and KWin's part, inside its own window at the screen's resolution. Without it a light arc stays along each corner.
+- Along the straight edges the first screen pixel stays too light and the second too dark, by about 5 % opacity. That is KWin's scaling too; it shows only when magnified.
+- The shadow also falls on the panel: hardly visible with the panel at the top, stronger at the bottom, where it points at the panel.
+- `FlyoutShadow.qml` is the only file that imports the plugin, and a `Loader` loads it. Without the plugin the flyout has no shadow and nothing else changes.
+- The OSD has none.
 
 **The flyout can change size while open.** 342 × 316 and 320 × 243 were switched 20 times on the top panel and 25 times on the bottom one. In the 60 fps recordings, 6 and 7 of those switches had one in-between frame: the new content stretched or cut to the old size, or the new width still at the old position (11 px sideways). The rest changed in one step. The height causes such a frame as well, so equal widths would not remove it. **Decided on 2026-12-29:** the settings view is 320 × 243 like the main view, so the flyout never changes size while open. Should that ever change: raise the `Layout.maximum*` hints before the minimums when growing and lower the minimums first when shrinking: KWin ends the client with a protocol error if a commit ever has minimum > maximum. Left and right panels are checked in 20.8.0.
 

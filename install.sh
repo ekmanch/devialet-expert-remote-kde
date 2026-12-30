@@ -5,27 +5,30 @@
 # idempotent, so re-running on an already-installed system is safe: it
 # re-places only binaries that changed, restarts the daemon only if it
 # is not already running the current binary, and upgrades the plasmoid
-# in place). Sequences the three standalone step scripts in scripts/;
+# in place). Sequences the four standalone step scripts in scripts/;
 # it contains none of their logic itself:
 #
-#   [1/3] scripts/install-binaries.sh    cargo build --release, copy
+#   [1/4] scripts/install-binaries.sh    cargo build --release, copy
 #         devialet-ctl / devialet-chime / devialet-remote-daemon into
-#         /usr/local/bin (the only step that needs root - one sudo prompt,
-#         and none at all when the installed copies are already current)
-#   [2/3] scripts/install-daemon-unit.sh  copy the systemd --user unit,
+#         /usr/local/bin (needs root, but asks for no password when the
+#         installed copies are already current)
+#   [2/4] scripts/install-daemon-unit.sh  copy the systemd --user unit,
 #         enable it, (re)start only when needed
-#   [3/3] scripts/install-plasmoid.sh    kpackagetool6 install or upgrade
+#   [3/4] scripts/install-plasmoid.sh    kpackagetool6 install or upgrade
+#   [4/4] scripts/install-shadow-plugin.sh  build the flyout's shadow plugin
+#         (C++) and copy it into Qt's QML folder (needs root, like step 1)
 #
 # Order matters: step 2 hard-depends on the daemon binary from step 1
-# (it fails fast with its own message otherwise); step 3 is last because
-# the widget only works once the other two are in place, and because
-# putting the cargo/sudo step first means the most likely failures (no
-# Rust toolchain, wrong password) happen before anything is touched.
+# (it fails fast with its own message otherwise); step 3 comes after them
+# because the widget only works once they are in place, and step 4 is last
+# because the widget works without it, just with no shadow. Putting the
+# cargo/sudo step first means the most likely failures (no Rust toolchain,
+# wrong password) happen before anything is touched.
 #
 # Partial failure is a deliberate decision, not `set -e` fallout: on any
 # step failing this script stops, names the failed step, lists which
 # steps completed and which were skipped, and exits with the failing
-# step's number (1/2/3). Nothing is rolled back - each completed step is
+# step's number (1/2/3/4). Nothing is rolled back - each completed step is
 # a valid state on its own (binaries alone are inert; the daemon without
 # the plasmoid just runs; the plasmoid without the daemon shows "Not
 # connected"), and undoing a working daemon because the plasmoid step
@@ -40,11 +43,13 @@ STEP_LABELS=(
     "Build and place the Rust binaries in /usr/local/bin"
     "Install and start the daemon's systemd --user unit"
     "Install or upgrade the plasmoid"
+    "Build and place the flyout's shadow plugin"
 )
 STEP_SCRIPTS=(
     "install-binaries.sh"
     "install-daemon-unit.sh"
     "install-plasmoid.sh"
+    "install-shadow-plugin.sh"
 )
 TOTAL=${#STEP_SCRIPTS[@]}
 
@@ -55,7 +60,7 @@ fail() {
 
 # --- preflight: every tool any step needs, before anything is touched ---
 missing=()
-for tool in cargo cmp install systemctl kpackagetool6 jq; do
+for tool in cargo cmp install systemctl kpackagetool6 jq cmake c++; do
     command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
@@ -113,4 +118,5 @@ echo "  Widget:  add \"Devialet Remote\" to a panel via Add Widgets, if not alre
 echo "  Daemon:  systemctl --user status devialet-remote-daemon.service"
 echo "  Note:    if the widget was already on your panel, Plasma keeps the old"
 echo "           QML loaded until the shell restarts - run 'plasmashell --replace &'"
-echo "           (or log out and back in) to pick up the upgraded plasmoid."
+echo "           (or log out and back in) to pick up the upgraded plasmoid"
+echo "           and the flyout's shadow."

@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Phase 13.0.4 — uninstaller for devialet-expert-remote-kde: the
-# near-mechanical reverse of install.sh's three steps, run in reverse
-# order so the one step that needs root comes last (if sudo is declined
-# or fails, everything user-level is already gone and a re-run only has
-# the binaries left to do).
+# near-mechanical reverse of install.sh's four steps. The two that need
+# root come last (if sudo is declined or fails, everything user-level is
+# already gone and a re-run only has those left to do).
 #
-#   [1/3] remove the plasmoid + its    (reverse of scripts/install-plasmoid.sh)
+#   [1/4] remove the plasmoid + its    (reverse of scripts/install-plasmoid.sh)
 #         hicolor picker icon
-#   [2/3] stop, disable and delete the  (reverse of scripts/install-daemon-unit.sh)
+#   [2/4] stop, disable and delete the  (reverse of scripts/install-daemon-unit.sh)
 #         daemon's systemd --user unit
-#   [3/3] delete the three binaries     (reverse of scripts/install-binaries.sh;
-#         from /usr/local/bin            the only step that needs root)
+#   [3/4] delete the shadow plugin      (reverse of scripts/install-shadow-plugin.sh;
+#         from Qt's QML folder           needs root)
+#   [4/4] delete the three binaries     (reverse of scripts/install-binaries.sh;
+#         from /usr/local/bin            needs root)
 #
 # Step 2 uses `systemctl --user disable --now` - WITH --now, deliberately
 # unlike the widget's "Launch at login" switch, which is plain
@@ -45,6 +46,10 @@ PLUGIN_ID="com.ekmanch.devialetremote"
 PACKAGE_TYPE="Plasma/Applet"
 ICON_DEST="${XDG_DATA_HOME:-${HOME}/.local/share}/icons/hicolor/scalable/apps/${PLUGIN_ID}.svg"
 BIN_DIR="/usr/local/bin"
+# Where Qt keeps its QML modules, by distribution: Arch, Fedora/openSUSE,
+# Debian/Ubuntu.
+QML_DIRS=(/usr/lib/qt6/qml /usr/lib64/qt6/qml /usr/lib/*-linux-gnu/qt6/qml)
+SHADOW_MODULE="com/ekmanch/devialetremote"
 BINARIES=(devialet-ctl devialet-chime devialet-remote-daemon)
 DAEMON_CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/devialet-remote-daemon"
 SETTINGS_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/devialet-expert-remote.conf"
@@ -52,6 +57,7 @@ SETTINGS_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/devialet-expert-remote.conf"
 STEP_LABELS=(
     "Remove the plasmoid"
     "Stop, disable and delete the daemon's systemd --user unit"
+    "Delete the flyout's shadow plugin"
     "Delete the binaries from ${BIN_DIR}"
 )
 TOTAL=${#STEP_LABELS[@]}
@@ -165,6 +171,35 @@ step_daemon_unit() {
     echo "uninstall: unit gone (is-enabled: ${after_enabled}, is-active: ${after_active})."
 }
 
+step_shadow_plugin() {
+    local qml_dir dir found=0 sudo_cmd=""
+    for qml_dir in "${QML_DIRS[@]}"; do
+        dir="${qml_dir}/${SHADOW_MODULE}"
+        [ -d "$dir" ] || continue
+        found=1
+        if command -v pacman >/dev/null 2>&1 && pacman -Qqo "${dir}/qmldir" >/dev/null 2>&1; then
+            echo "uninstall: ${dir} belongs to the package $(pacman -Qqo "${dir}/qmldir"), leaving it."
+            continue
+        fi
+        if [ "$(id -u)" -ne 0 ]; then
+            if ! command -v sudo >/dev/null 2>&1; then
+                echo "uninstall: error: ${dir} needs root and sudo is not available - run as root or delete by hand: rm -r ${dir}" >&2
+                return 1
+            fi
+            sudo_cmd="sudo"
+            echo "uninstall: ${dir} needs root - sudo may prompt for your password."
+        fi
+        echo "uninstall: deleting ${dir}"
+        if ! $sudo_cmd rm -rf -- "$dir" || [ -e "$dir" ]; then
+            echo "uninstall: error: could not delete ${dir} - re-run ./uninstall.sh to retry this step" >&2
+            return 1
+        fi
+        # com/ekmanch, and com, only if nothing else uses them.
+        $sudo_cmd rmdir --ignore-fail-on-non-empty -p -- "$(dirname -- "$dir")" 2>/dev/null || true
+    done
+    [ "$found" -eq 1 ] || echo "uninstall: shadow plugin not installed, nothing to remove."
+}
+
 step_binaries() {
     local present=()
     local b
@@ -200,7 +235,7 @@ step_binaries() {
     echo "uninstall: ${#present[@]} binar$([ "${#present[@]}" -eq 1 ] && echo y || echo ies) deleted."
 }
 
-STEP_FUNCS=(step_plasmoid step_daemon_unit step_binaries)
+STEP_FUNCS=(step_plasmoid step_daemon_unit step_shadow_plugin step_binaries)
 
 echo "uninstall.sh: devialet-expert-remote-kde uninstaller - ${TOTAL} steps"
 echo
@@ -237,7 +272,7 @@ for i in "${!STEP_FUNCS[@]}"; do
     exit "$n"
 done
 
-echo "uninstall.sh: all ${TOTAL} steps done - daemon stopped and removed, plasmoid and binaries gone."
+echo "uninstall.sh: all ${TOTAL} steps done - daemon stopped and removed, plasmoid, shadow plugin and binaries gone."
 echo
 echo "  Left in place (user data - delete by hand if you want a clean slate):"
 if [ -d "$DAEMON_CONFIG_DIR" ]; then

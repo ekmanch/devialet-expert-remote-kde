@@ -7,7 +7,8 @@ Expert Pro 140 amplifier over UDP — an icon a user drags directly onto
 their panel via "Add Widgets" (like Digital Clock or Compact Pager), not a
 system tray item. Companion project to an existing Android app and an
 in-progress Flutter app for the same amplifier — same protocol, different
-platform. Rust + QML, no C++.
+platform. Rust + QML; the only C++ is `shadow-plugin/`, for the flyout's
+shadow (`docs/DESIGN.md` §1).
 
 ## Background
 
@@ -174,6 +175,10 @@ reload for KPackage applets. `--replace` briefly restarts the whole shell
 - Rust binaries are copies in `/usr/local/bin`: re-run
   `scripts/install-binaries.sh` (or `./install.sh`) after any `cargo
   build` that changes one; it copies only the binaries that differ.
+- The shadow plugin is a copy in `/usr/lib/qt6/qml/com/ekmanch/`: after a
+  change under `shadow-plugin/`, run `scripts/install-shadow-plugin.sh` and
+  restart the shell. To try it without installing, start the shell of a
+  hidden session with `QML_IMPORT_PATH=target/shadow-plugin/qml`.
 - A symlink from the install path to `plasmoid/` would skip the
   `kpackagetool6` step, but it stops rehearsing the real install path (a
   copy). Not adopted without asking first.
@@ -279,8 +284,8 @@ The widget's settings are in `~/.config/devialet-expert-remote.conf`
     API; the daemon drives each with `async_io::block_on(...)` at the
     point of emission. The daemon loop itself stays synchronous.
   - No serde/JSON.
-- Qt6 dev tooling and a C++ compiler are installed on this machine but
-  unused by this repo.
+- Qt6 dev tooling, CMake and a C++ compiler are installed on this machine;
+  only `shadow-plugin/` uses them (build output in `target/shadow-plugin/`).
 - **`devialet-ctl` / `devialet-chime` on PATH:** QML invokes them by bare
   name through the executable engine, which runs every command via
   `/bin/sh -c`, so plasmashell's inherited `PATH` applies (check it in
@@ -325,12 +330,15 @@ devialet-expert-remote-kde/
 │       │                           #   once on the first run (DESIGN.md §4)
 │       ├── fonts/                  # one file per weight in use
 │       └── icons/                  # Lucide (flyout), volume icons (OSD)
+├── shadow-plugin/                  # the flyout's shadow: C++ QML module, the
+│                                   #   only C++ here (docs/DESIGN.md §1, §9)
 ├── assets/                         # source-only fonts and icons, outside the
 │                                   #   KPackage payload (the plasmoid bundles
 │                                   #   its own copies); hicolor/ holds the
 │                                   #   Add Widgets picker icon
 ├── scripts/                        # install-binaries.sh, install-daemon-unit.sh,
-│                                   #   install-plasmoid.sh, test-qml.sh
+│                                   #   install-plasmoid.sh, test-qml.sh,
+│                                   #   install-shadow-plugin.sh
 ├── systemd/devialet-remote-daemon.service
 ├── packaging/aur/                  # PKGBUILD, .SRCINFO, .install
 ├── tests/qml/                      # QtTest suites, fake portal, bus config
