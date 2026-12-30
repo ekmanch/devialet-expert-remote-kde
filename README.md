@@ -98,6 +98,15 @@ Then add **Devialet Expert Pro Remote** to a panel via **Add Widgets**. If the w
 
 The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The first start copies them from an older version of the widget. You can edit the file by hand, but the widget only reads it when Plasma starts: log out and back in, or run `plasmashell --replace &`. A value it cannot use is replaced by the default.
 
+A small extra that is only in the file: your own accent color for each theme. Add a line with `accentLight`, `accentDark`, `accentGlass` or `accentFrosted` under `[General]`, set to a color code or to one of `steel-blue` (`#688AA8`), `periwinkle` (`#7688C8`) and `dusty-rose` (`#C9708C`):
+
+```ini
+accentDark=periwinkle
+accentGlass=#7FB8A4
+```
+
+In Light it colors the volume slider and the OSD's bar. In the other themes it also colors Mute and the accents in the settings.
+
 ## Uninstall
 
 `uninstall.sh` stops **and** disables the background daemon (`systemctl --user disable --now`) and deletes its unit file, removes the plasmoid and its picker icon, and deletes the shadow plugin and the three binaries — so nothing keeps running after it's gone. It is safe to re-run; anything already removed is skipped.

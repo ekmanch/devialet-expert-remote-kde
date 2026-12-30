@@ -56,6 +56,14 @@ TestCase {
         tryCompare(check, "readyState", XMLHttpRequest.DONE);
         compare(check.responseText, text);
     }
+    // What is on the disk, which Settings may not have caught up with.
+    function readText() {
+        const request = new XMLHttpRequest();
+        request.open("GET", tc.location);
+        request.send();
+        tryCompare(request, "readyState", XMLHttpRequest.DONE);
+        return request.responseText;
+    }
     function readFile(key) {
         const file = createTemporaryObject(fileComponent, tc);
         return file.value(key);
@@ -233,5 +241,73 @@ TestCase {
         store.write({ transparencyPercent: 30, theme: "glass" });
         compare(store.theme, "glass");
         compare(readFile("transparencyPercent"), undefined);
+    }
+
+    // ---- The hidden accent colours ----
+    function test_accent_data() {
+        return [
+            { tag: "color code", text: "#688AA8", expected: "#688aa8" },
+            { tag: "quoted", text: '"#688AA8"', expected: "#688aa8" },
+            { tag: "short code", text: "#abc", expected: "#abc" },
+            { tag: "steel-blue", text: "steel-blue", expected: "#688aa8" },
+            { tag: "periwinkle", text: "periwinkle", expected: "#7688c8" },
+            { tag: "dusty-rose", text: "Dusty-Rose ", expected: "#c9708c" },
+            { tag: "unknown name", text: "copper" },
+            { tag: "a name only Qt knows", text: "red" },
+            { tag: "name of a JavaScript property", text: "constructor" },
+            { tag: "no hash", text: "688AA8" },
+            { tag: "with opacity", text: "#80688AA8" },
+            { tag: "bad digit", text: "#68ZAA8" },
+            { tag: "list", text: "#688AA8, #7688C8" },
+            { tag: "empty", text: "" }
+        ];
+    }
+    function test_accent(data) {
+        writeText("[General]\ntheme=glass\naccentGlass=" + data.text + "\n");
+        const store = started({});
+        compare(store.theme, "glass");
+        compare(store.accents, data.expected ? { glass: data.expected } : {});
+    }
+
+    function test_no_accent() {
+        const store = started({});
+        compare(store.accents, {});
+        store.write({ theme: "light" });
+        tryVerify(() => readFile("theme") === "light");
+        compare(readFile("accentLight"), undefined);
+    }
+
+    function test_an_accent_for_each_theme() {
+        writeText("[General]\naccentLight=#111111\naccentDark=#222222\naccentGlass=#333333\naccentFrosted=#444444\n");
+        // None of our settings yet: they are still copied from Plasma's storage.
+        const store = started(tc.changed);
+        checkValues(store, tc.changed);
+        compare(store.accents, { light: "#111111", dark: "#222222", glass: "#333333", frosted: "#444444" });
+    }
+
+    // Also a value that is no use, so that a typo can be corrected.
+    function test_accents_survive_saving_and_restoring_defaults() {
+        writeText("[General]\naccentDark=periwinkle\naccentGlass=#C9708C\naccentLight=stel-blue\n");
+        const store = storeComponent.createObject(tc);
+        store.start(tc.oldDefaults);
+        store.write({ theme: "glass", hardLimitDb: -20 });
+        store.write(store.defaults);
+        store.destroy();
+        wait(0);
+        const next = started({});
+        compare(next.accents, { dark: "#7688c8", glass: "#c9708c" });
+        compare(readFile("accentLight"), "stel-blue");
+    }
+
+    // Plasma is running while the file is edited, and the widget saves
+    // something before the next start.
+    function test_an_accent_added_by_hand_survives_the_next_save() {
+        const store = started({});
+        // Saved with a delay.
+        tryVerify(() => readText().includes("theme=system"));
+        writeText(readText() + "accentDark=dusty-rose\n");
+        store.write({ theme: "dark" });
+        tryVerify(() => readText().includes("theme=dark"));
+        verify(readText().includes("accentDark=dusty-rose"), readText());
     }
 }

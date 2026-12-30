@@ -1,4 +1,4 @@
-// Which palettes the widget paints: the Theme setting resolved to one of
+// Which palette the widget paints: the Theme setting resolved to one of
 // four themes, Light, Dark, Glass and Frosted. Follow system picks Light or
 // Dark only.
 //
@@ -21,6 +21,9 @@ QtObject {
     // to SystemScheme.dark (the XDG portal reader).
     property bool systemDark: true
 
+    // SettingsStore.accents: the user's own accent for some of the themes.
+    property var accents: ({})
+
     // Harness-only: when non-empty (any `mode` value), wins over `mode`, so
     // captures can pin a theme without writing KConfig. Set through
     // FlyoutContent.themeOverride (a Harness1.UiState key); the harness
@@ -35,12 +38,10 @@ QtObject {
     }
 
     readonly property var _flyoutPalettes: ({ light: ts._light, dark: ts._dark, glass: ts._glass, frosted: ts._frosted })
-    readonly property FlyoutPalette _light: FlyoutPaletteLight {}
-    readonly property FlyoutPalette _dark: FlyoutPaletteDark {}
-    readonly property FlyoutPalette _glass: FlyoutPaletteGlass {}
-    readonly property FlyoutPalette _frosted: FlyoutPaletteFrosted {}
-    readonly property ColorPalette _osdDark: DarkPalette {}
-    readonly property ColorPalette _osdLight: LightPalette {}
+    readonly property FlyoutPalette _light: FlyoutPaletteLight { customAccent: ts.accents.light ?? "" }
+    readonly property FlyoutPalette _dark: FlyoutPaletteDark { customAccent: ts.accents.dark ?? "" }
+    readonly property FlyoutPalette _glass: FlyoutPaletteGlass { customAccent: ts.accents.glass ?? "" }
+    readonly property FlyoutPalette _frosted: FlyoutPaletteFrosted { customAccent: ts.accents.frosted ?? "" }
 
     // One journal line per change (and at startup), so the resolution can
     // be checked from `journalctl --user` without a debugger.
@@ -58,9 +59,6 @@ QtObject {
                     "systemDark", ts.systemDark, "resolvedTheme", ts.resolvedTheme);
     }
 
+    // The flyout's and the OSD's.
     readonly property FlyoutPalette flyoutPalette: ts._flyoutPalettes[ts.resolvedTheme]
-    // The OSD has only a light and a dark look; Glass and Frosted use the
-    // dark one. Its own binding, so a setting for the OSD alone would be one
-    // key and this line.
-    readonly property ColorPalette osdPalette: ts.resolvedTheme === "light" ? ts._osdLight : ts._osdDark
 }

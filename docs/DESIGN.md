@@ -107,6 +107,8 @@ Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system
 
 **Every colour is a typed `required` token,** and `Theme.qml` holds none (fonts, sizes, radii, opacities and the OSD's icon map). A forgotten colour is an error when the palette loads, not a black item later. A new colour is a new token in every palette of its type, never a literal in a component. Branch on `colors.isLight` only for a different shape or mechanism (a bolder icon, a gradient or effect against a flat fill), never to choose between two colours.
 
+**A custom accent per theme is hidden on purpose:** `accentLight`, `accentDark`, `accentGlass` and `accentFrosted` in the settings file, set by hand and not shown in the settings. `SettingsStore.accents` only reads them. They are not among its settings, so it never writes, repairs or resets them: a typo stays in the file to be corrected, and Restore defaults leaves them alone. Each palette binds the tokens that show its accent to `accent`: the slider's fill and handle in Light, where Mute and the play button stay amber, and everything champagne in the other three.
+
 ### Flyout
 
 **Four palettes with the design's values** (Phase 20.1.0). `FlyoutPalette.qml` is the token type; `FlyoutPaletteLight/Dark/Glass/Frosted.qml` hold the values of the design's Foundations page, token for token. One token is ours: `stepperValue`, the accent, but Ink in Light. `settingsAccent` is only for the play button. Opacity is part of the palette (Glass 30 %, Frosted 60 %, the others opaque), so nothing scales a colour's alpha afterwards. `FlyoutSurface.qml` paints the fill, a `Shape` because Dark's gradient runs at 165°.

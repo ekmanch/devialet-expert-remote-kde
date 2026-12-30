@@ -259,6 +259,10 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 - [ ] 20.8.0 Owner check on the real desktop and amp. **Remind the owner to look specifically at the edge of the flyout with its shadow (20.9.0), in all four themes.** Also: the main and settings views on a left and a right panel (not covered by 20.0.0; both are the same size, so the flyout must not move or resize), all four themes over a bright and a dark window, volume spans of 15, 30 and 42 dB, horizontal and vertical panel, 100% and a fractional scale, keyboard only, migration from the installed version, and every setting surviving a Plasma restart.
 - [x] 20.9.0 Shadow around the flyout, in all four themes, with the design's values. KWin draws it outside the window, so force-blur has no transparent margins to show as a box (`docs/DESIGN.md` §9). That needs a small C++ plugin, `shadow-plugin/`, the one exception to "no C++"; without it the flyout just has no shadow. The OSD keeps none.
 
+## After Phase 20
+
+- [x] Hidden setting: a custom accent colour per theme, only in the conf file
+
 ## Later
 
 - [ ] The verification harness can leave the real daemon down: restart it from its enabled state and assert it owns the bus name after every run

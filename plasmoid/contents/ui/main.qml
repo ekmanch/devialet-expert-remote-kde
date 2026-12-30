@@ -93,6 +93,7 @@ PlasmoidItem {
     ThemeSettings {
         id: themeSettings
         mode: settingsStore.theme
+        accents: settingsStore.accents
         // "Follow system", from the XDG settings portal.
         systemDark: systemScheme.dark
     }

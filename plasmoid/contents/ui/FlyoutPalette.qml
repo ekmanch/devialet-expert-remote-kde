@@ -1,4 +1,5 @@
-// The colour-token type for the flyout's four themes (Phase 20, "Precision").
+// The colour-token type for the four themes of the flyout and the volume OSD
+// (Phase 20, "Precision").
 //
 // Token names and values are the "Theme" variables on the design's
 // Foundations page (devialet-desktop.figcraft); FlyoutPaletteDark, -Light,
@@ -7,15 +8,24 @@
 //
 // Glass and Frosted are the same theme at 30 % and 60 % opacity. The alpha
 // is part of surfaceTop / surfaceEnd: nothing scales it afterwards.
-//
-// The volume OSD uses ColorPalette.qml instead.
 
 import QtQuick
 
 QtObject {
+    id: palette
+
     // True for Light only. Branch on it only where Light needs a different
     // mechanism, never to choose between two colours.
     required property bool isLight
+
+    // ---- Accent ----
+    // The theme's own accent. Not a variable of the design, which repeats the
+    // colour in each token that uses it.
+    required property color themeAccent
+    // The user's, from the settings file (SettingsStore.accents). "" for none.
+    property string customAccent: ""
+    // What the tokens below are bound to where they show the accent.
+    readonly property color accent: palette.customAccent !== "" ? palette.customAccent : palette.themeAccent
 
     // ---- Surface ----
     // Start of the flyout fill, alpha included.
@@ -46,7 +56,7 @@ QtObject {
     required property color starting
     required property color spinnerTrack
 
-    // ---- Volume slider ----
+    // ---- Volume slider, and the OSD's bar ----
     required property color sliderFill
     required property color sliderThumb
     required property color sliderTrack
@@ -68,7 +78,7 @@ QtObject {
     // Device, gear, source row, menu rows.
     required property color menuHover
     required property color mutePress
-    // Mute button while muted: icon, label and outline.
+    // Mute button while muted: icon, label and outline. The OSD's icon too.
     required property color muteOn
     required property color stepPress
 

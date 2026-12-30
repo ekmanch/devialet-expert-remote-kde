@@ -59,6 +59,31 @@ QtObject {
     // An absolute path; "" while nothing is picked.
     readonly property string chimeSoundFile: store._valid.chimeSoundFile
 
+    // The user's own accent colours, "#rgb" or "#rrggbb", for the themes that
+    // have a usable one in the file. Hidden: set by hand only (README), as
+    // accentLight, accentDark, accentGlass and accentFrosted. Read once by
+    // start(). Not in `defaults`, so nothing here writes, repairs or resets
+    // them, and Settings leaves keys it does not know in the file.
+    property var accents: ({})
+    readonly property var accentNames: ({
+        "steel-blue": "#688aa8",
+        "periwinkle": "#7688c8",
+        "dusty-rose": "#c9708c"
+    })
+    function _readAccents() {
+        const found = {};
+        for (const theme of ["light", "dark", "glass", "frosted"]) {
+            const key = "accent" + theme[0].toUpperCase() + theme.slice(1);
+            const raw = store._file.value(key);
+            if (raw === undefined) continue;
+            const text = String(raw).trim().toLowerCase();
+            const color = store.accentNames[text] ?? text;
+            if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(color)) found[theme] = color;
+            else console.warn("[SettingsStore] " + key + " is neither a color code nor a known name:", raw);
+        }
+        store.accents = found;
+    }
+
     // The tests point this at a file of their own.
     property url location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/devialet-expert-remote.conf"
 
@@ -121,6 +146,7 @@ QtObject {
     // puts the validated values into the file, so that a bad one is gone
     // from it.
     function start(old) {
+        store._readAccents();
         const keys = Object.keys(store.defaults);
         // Before Settings writes its defaults, about half a second from
         // now. A file with none of our keys, such as one that cannot be

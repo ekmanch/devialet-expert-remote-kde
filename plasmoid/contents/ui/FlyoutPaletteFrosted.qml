@@ -4,7 +4,10 @@
 import QtQuick
 
 FlyoutPalette {
+    id: colors
+
     isLight: false
+    themeAccent: "#f1cd9e"
 
     // ---- Surface ----
     surfaceTop: "#990d1017"
@@ -25,7 +28,7 @@ FlyoutPalette {
     spinnerTrack: "#38ffcf80"
 
     // ---- Volume slider ----
-    sliderFill: "#f1cd9e"
+    sliderFill: colors.accent
     sliderThumb: "#fffdf9"
     sliderTrack: "#6bdce1ec"
 
@@ -41,7 +44,7 @@ FlyoutPalette {
     controlHover: "#10ffffff"
     menuHover: "#12ffffff"
     mutePress: "#1ffaf9f5"
-    muteOn: "#f1cd9e"
+    muteOn: colors.accent
     stepPress: "#24faf9f5"
 
     // ---- Settings view ----
@@ -49,6 +52,6 @@ FlyoutPalette {
     switchOff: "#858b94"
     switchOn: "#c2c6cc"
     tabUnderline: "#faf9f5"
-    settingsAccent: "#f1cd9e"
-    stepperValue: "#f1cd9e"
+    settingsAccent: colors.accent
+    stepperValue: colors.accent
 }
