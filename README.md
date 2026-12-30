@@ -98,14 +98,28 @@ Then add **Devialet Expert Pro Remote** to a panel via **Add Widgets**. If the w
 
 The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The first start copies them from an older version of the widget. You can edit the file by hand, but the widget only reads it when Plasma starts: log out and back in, or run `plasmashell --replace &`. A value it cannot use is replaced by the default.
 
-A small extra that is only in the file: your own accent color for each theme. Add a line with `accentLight`, `accentDark`, `accentGlass` or `accentFrosted` under `[General]`, set to a color code or to one of `steel-blue` (`#688AA8`), `periwinkle` (`#7688C8`) and `dusty-rose` (`#C9708C`):
+Your own comments in the file stay; start them with `;`. The widget only changes the lines of the settings you change.
+
+Two small extras are only in the file: a theme of its own for the volume OSD, and your own accent color for each theme. The widget adds these lines to the file, so you only have to remove a `;` and change the value:
 
 ```ini
-accentDark=periwinkle
-accentGlass=#7FB8A4
+; Two extras that are only set here, by hand. Remove the ; in front of a
+; setting to use it, then restart Plasma.
+
+; The volume OSD's own theme: light, dark, glass or frosted.
+; Default: not set, the OSD follows the flyout's theme.
+;osdTheme=glass
+
+; The accent color of each theme: a color code such as #7FB8A4, or one of
+; steel-blue (#688AA8), periwinkle (#7688C8) and dusty-rose (#C9708C).
+; These are the defaults:
+;accentLight=#688AA8
+;accentDark=#F1CD9E
+;accentGlass=#F1CD9E
+;accentFrosted=#F1CD9E
 ```
 
-In Light it colors the volume slider and the OSD's bar. In the other themes it also colors Mute and the accents in the settings.
+In Light the accent colors the volume slider and the OSD's bar. In the other themes it also colors Mute and the accents in the settings. An OSD with its own theme uses that theme's accent color. Restore defaults leaves these settings alone.
 
 ## Uninstall
 
@@ -123,7 +137,7 @@ Three small parts in Rust and QML, and a C++ plugin for one detail:
 
 - **The plasmoid** (`plasmoid/`) — QML for the panel icon, the flyout with its settings, and the OSD.
 - **`devialet-remote-daemon`** — a small Rust service, run by `systemd --user`, that listens for the amplifier's UDP status broadcasts and publishes the current state over D-Bus. The plasmoid reads that state via property change notifications, so nothing polls.
-- **`devialet-ctl`** — a single-shot Rust command the plasmoid runs for each action (volume, mute, power, source), sending one UDP command packet to the amplifier. `devialet-chime` plays the volume feedback tone the same way.
+- **`devialet-ctl`** — a single-shot Rust command the plasmoid runs for each action (volume, mute, power, source), sending one UDP command packet to the amplifier. It also saves the settings file. `devialet-chime` plays the volume feedback tone the same way.
 - **The shadow plugin** (`shadow-plugin/`) — asks KWin to draw the shadow around the flyout and the OSD, and to blur only what is behind the OSD's round shape, which QML cannot do. Without it both work the same, just with no shadow.
 
 Packet building and parsing live in a dependency-free protocol crate (`crates/protocol`), shared by the daemon and the CLI and covered by byte-exact tests. The protocol itself is documented in [`docs/protocol.md`](docs/protocol.md).

@@ -254,6 +254,8 @@ already be the corruption).
 
 The widget's settings are in `~/.config/devialet-expert-remote.conf`
 (`SettingsStore.qml`, `docs/DESIGN.md` §4), not in Plasma's `appletsrc`.
+`devialet-ctl settings` writes it and keeps the comments in it, so a new
+plasmoid with an old `devialet-ctl` saves nothing: install both.
 
 - The running widget does not notice a hand edit: restart plasmashell after
   one.

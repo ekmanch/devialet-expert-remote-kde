@@ -91,6 +91,7 @@ TestCase {
     function test_settings_survive_a_restart_and_are_copied_once() {
         const first = storeComponent.createObject(tc);
         first.start(Object.assign({}, tc.oldDefaults, tc.changed));
+        tryVerify(() => first.saved);
         first.destroy();
         wait(0);
         const store = started({ theme: "dark", transparencyPercent: 30, hardLimitDb: -5 });
@@ -150,6 +151,7 @@ TestCase {
         const first = storeComponent.createObject(tc);
         first.start(Object.assign({}, tc.oldDefaults, tc.changed));
         checkValues(first, tc.changed);
+        tryVerify(() => first.saved);
         first.destroy();
         wait(0);
         checkValues(started({}), tc.changed);
@@ -292,6 +294,7 @@ TestCase {
         store.start(tc.oldDefaults);
         store.write({ theme: "glass", hardLimitDb: -20 });
         store.write(store.defaults);
+        tryVerify(() => store.saved);
         store.destroy();
         wait(0);
         const next = started({});
@@ -309,5 +312,133 @@ TestCase {
         store.write({ theme: "dark" });
         tryVerify(() => readText().includes("theme=dark"));
         verify(readText().includes("accentDark=dusty-rose"), readText());
+    }
+
+    // ---- The OSD's hidden theme ----
+    function test_osd_theme_data() {
+        return [
+            { tag: "light", text: "light", expected: "light" },
+            { tag: "dark", text: "dark", expected: "dark" },
+            { tag: "glass", text: "glass", expected: "glass" },
+            { tag: "frosted, capital and space", text: "Frosted ", expected: "frosted" },
+            { tag: "system", text: "system", expected: "" },
+            { tag: "unknown", text: "copper", expected: "" },
+            { tag: "list", text: "glass, dark", expected: "" },
+            { tag: "empty", text: "", expected: "" }
+        ];
+    }
+    function test_osd_theme(data) {
+        writeText("[General]\ntheme=light\nosdTheme=" + data.text + "\n");
+        const store = started({});
+        compare(store.theme, "light");
+        compare(store.osdTheme, data.expected);
+    }
+
+    function test_no_osd_theme() {
+        const store = started({});
+        compare(store.osdTheme, "");
+        store.write({ theme: "light" });
+        tryVerify(() => readFile("theme") === "light");
+        compare(readFile("osdTheme"), undefined);
+    }
+
+    // Also a value that is no use, so that a typo can be corrected.
+    function test_osd_theme_survives_saving_and_restoring_defaults_data() {
+        return [{ tag: "glass", expected: "glass" }, { tag: "glas", expected: "" }];
+    }
+    function test_osd_theme_survives_saving_and_restoring_defaults(data) {
+        writeText("[General]\nosdTheme=" + data.tag + "\n");
+        const store = storeComponent.createObject(tc);
+        store.start(tc.oldDefaults);
+        store.write({ theme: "dark", hardLimitDb: -20 });
+        store.write(store.defaults);
+        compare(store.osdTheme, data.expected);
+        tryVerify(() => store.saved);
+        store.destroy();
+        wait(0);
+        compare(started({}).osdTheme, data.expected);
+        compare(readFile("osdTheme"), data.tag);
+    }
+
+    // ---- Saving with `devialet-ctl settings` ----
+    function test_comments_survive_saving() {
+        const mine = "; my notes\n[General]\n# the look\ntheme = dark ; for now\n\n; quiet at night\nhardLimitDb=-20\n";
+        writeText(mine);
+        const store = started({});
+        compare(store.hardLimitDb, -20);
+        store.write({ theme: "glass" });
+        tryVerify(() => store.saved);
+        verify(readText().startsWith(mine.replace("dark", "glass")), readText());
+        store.write(store.defaults);
+        tryVerify(() => store.saved);
+        for (const comment of ["; my notes", "# the look", "theme = system ; for now", "; quiet at night"])
+            verify(readText().includes(comment), readText());
+    }
+
+    // Also with nothing to save.
+    function test_the_file_explains_the_hidden_settings() {
+        writeFile(tc.changed);
+        const store = started({});
+        tryVerify(() => store.saved);
+        const text = readText();
+        for (const line of [";osdTheme=glass", ";accentLight=#688AA8", ";accentDark=#F1CD9E"])
+            verify(text.includes("\n" + line + "\n"), text);
+        compare(store.osdTheme, "");
+        compare(store.accents, {});
+        checkValues(store, tc.changed);
+
+        // Used by removing the ; as the text says.
+        writeText(text.replace(";osdTheme=", "osdTheme=").replace(";accentDark=", "accentDark="));
+        const next = started({});
+        compare(next.osdTheme, "glass");
+        compare(next.accents, { dark: "#f1cd9e" });
+        checkValues(next, tc.changed);
+    }
+
+    function test_quick_changes_all_arrive() {
+        const store = started({});
+        for (let db = -11; db >= -40; --db) store.write({ hardLimitDb: db });
+        store.write({ theme: "light" });
+        store.write({ chimeEnabled: false });
+        tryVerify(() => store.saved);
+        const next = started({});
+        checkValues(next, { hardLimitDb: -40, theme: "light", chimeEnabled: false, volumeFloorDb: -50 });
+    }
+
+    function test_any_file_name_survives_data() {
+        return ["/a b.oga", "/å, b;c=d.oga", "/it's \"loud\".oga", "/back\\slash $HOME `id`.oga", "/100%25 #1.oga", "/line\nbreak.oga"]
+            .map(path => ({ tag: path }));
+    }
+    function test_any_file_name_survives(data) {
+        const store = started({});
+        store.write({ chimeSoundFile: data.tag });
+        tryVerify(() => store.saved);
+        compare(started({}).chimeSoundFile, data.tag);
+    }
+
+    // The setting counts anyway, and is saved with the next one.
+    function test_a_failed_save_is_repeated_with_the_next_change_data() {
+        return [
+            { tag: "error", command: "false" },
+            { tag: "not installed", command: "/nonexistent/devialet-ctl settings" },
+            { tag: "no answer", command: "sleep 30 #" }
+        ];
+    }
+    function test_a_failed_save_is_repeated_with_the_next_change(data) {
+        const store = started({});
+        tryVerify(() => store.saved);
+        const command = store.settingsCommand;
+        store.settingsCommand = data.command;
+        store._watchdog.interval = 300;
+        store.write({ theme: "glass" });
+        compare(store.theme, "glass");
+        tryVerify(() => store._failed);
+        compare(readFile("theme"), "system");
+        store._watchdog.interval = 10000;
+        store.settingsCommand = command;
+        store.write({ chimeEnabled: false });
+        tryVerify(() => store.saved);
+        compare(readFile("theme"), "glass");
+        compare(readFile("chimeEnabled"), "false");
     }
 }

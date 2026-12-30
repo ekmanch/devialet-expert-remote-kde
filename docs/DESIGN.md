@@ -10,7 +10,7 @@ How the widget works and why: the settled decisions. Each rule is stated with it
 
 **Three Rust binaries around one pure library.**
 - `crates/protocol`: zero I/O (no sockets, files or async). Packet building, CRC16, `dbConvert`, the source remap table, model-name parsing. Everything else is a thin I/O shim around it, so the protocol is testable with byte fixtures and no hardware.
-- `devialet-ctl`: single-shot command CLI. Builds one packet, sends it, exits. Takes `--ip` per call and never talks to the daemon.
+- `devialet-ctl`: single-shot command CLI. Builds one packet, sends it, exits. Takes `--ip` per call and never talks to the daemon. Its `settings` command sends nothing and saves the widget's settings file (section 4).
 - `devialet-remote-daemon`: the one long-running process. Owns UDP port 45454, parses every broadcast, keeps per-amp state. Plain synchronous Rust on a blocking `recv_from` loop; no async runtime (zbus's blocking API drives its async signal emitters with a local `async_io::block_on`, which is not a runtime).
 - `devialet-chime`: plays the volume chime (Phase 10); reads its volumes from the daemon over D-Bus.
 
@@ -67,7 +67,9 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 ## 4. Settings
 
-**`SettingsStore.qml` owns every setting** (Phase 20.3.0): keys, defaults, validation and the file, `~/.config/devialet-expert-remote.conf`, written through `QtCore.Settings`. Nothing else reads `Plasmoid.configuration`, except `main.qml` for the first-run copy. Settings change only through `write()`, which takes all settings that depend on each other in one call, validates the result as a whole and shows readers one change, with nothing in between. The file belongs to the user, not to one widget: two widgets would share it, but would not see each other's changes until a restart.
+**`SettingsStore.qml` owns every setting** (Phase 20.3.0): keys, defaults, validation and the file, `~/.config/devialet-expert-remote.conf`. Nothing else reads `Plasmoid.configuration`, except `main.qml` for the first-run copy. Settings change only through `write()`, which takes all settings that depend on each other in one call, validates the result as a whole and shows readers one change, with nothing in between. The file belongs to the user, not to one widget: two widgets would share it, but would not see each other's changes until a restart.
+
+**The file is read with `QtCore.Settings` and written by `devialet-ctl settings`** (the owner's call on 2026-12-31), so that the user's comments stay. Qt's own writer, like KConfig's, saves the file anew from the keys and values it knows: it deletes `;` lines and turns a `#` line into a key. The command changes only the lines of the settings it is given and replaces the file in one step. So `_file` in `SettingsStore.qml` must stay without properties and `setValue()`: either makes Qt write the file. Saving runs beside the widget, one command at a time. A change counts at once; if saving fails, the journal says so and the next change saves it too.
 
 **What the widget reads is always valid,** whatever is in the file. A missing, damaged or out-of-range value reads as its default, and a bad one is replaced in the file at the next start. If floor and ceiling clash, the floor gives way (its default, or 1 dB below the ceiling), because the ceiling is the safety limit; the startup volume moves to the nearer limit.
 
@@ -99,15 +101,19 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 ## 6. Themes
 
-Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system`). Follow system picks Light or Dark only. The theme covers the flyout, settings view included, and the OSD; the panel icon follows the Plasma theme instead (section 8). `docs/context-on-light-theme-arc-phase-17.md` records how the first light theme came about; most of what it styles is gone.
+Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system`). Follow system picks Light or Dark only. The theme covers the flyout, settings view included, and the OSD, unless the hidden `osdTheme` gives that one its own; the panel icon follows the Plasma theme instead (section 8). `docs/context-on-light-theme-arc-phase-17.md` records how the first light theme came about; most of what it styles is gone.
 
-**`ThemeSettings.qml` picks the palettes** (root-anchored, so the flyout and the OSD can never disagree): `flyoutPalette`, one of four, colours both.
+**`ThemeSettings.qml` picks the palettes** (root-anchored, one owner for the flyout and the OSD): `flyoutPalette` and `osdPalette`, each one of the same four. They are the same one unless the OSD has a theme of its own (below).
 
 **Follow system** reads the XDG portal's `org.freedesktop.appearance color-scheme` once plus a change watcher (`SystemScheme.qml`): `1` dark, `2` light; anything else, an error or no reply in 2 s falls back to `Kirigami.Theme.backgroundColor`'s brightness. Starts dark.
 
 **Every colour is a typed `required` token,** and `Theme.qml` holds none (fonts, sizes, radii and opacities). A forgotten colour is an error when the palette loads, not a black item later. A new colour is a new token in every palette of its type, never a literal in a component. Branch on `colors.isLight` only for a different shape or mechanism (a bolder icon, a gradient or effect against a flat fill), never to choose between two colours.
 
 **A custom accent per theme is hidden on purpose:** `accentLight`, `accentDark`, `accentGlass` and `accentFrosted` in the settings file, set by hand and not shown in the settings. `SettingsStore.accents` only reads them. They are not among its settings, so it never writes, repairs or resets them: a typo stays in the file to be corrected, and Restore defaults leaves them alone. Each palette binds the tokens that show its accent to `accent`: the slider's fill and handle in Light, where Mute and the play button stay amber, and everything champagne in the other three.
+
+**The OSD's own theme is hidden in the same way:** `osdTheme` in the settings file, `light`, `dark`, `glass` or `frosted`, read by `SettingsStore.osdTheme` and never written. Anything else, `system` included, means the OSD follows the flyout. It selects the whole palette, so that theme's custom accent comes with it. The harness's `themeOverride` wins over it, so a capture shows both in the theme it asks for.
+
+**The settings file explains the hidden settings itself:** `devialet-ctl settings` adds a block of comments with the allowed values and the settings commented out, and puts it back at the next start if its first line is gone. The text is `HIDDEN` in `settings.rs`, the README shows the same lines, and a test compares its default accents with the palettes.
 
 ### Flyout
 
@@ -202,7 +208,7 @@ Measured on 2026-12-28 with the throwaway applet in `tools/spike-flyout-20/` (Pl
 
 **"Configure…" can open the settings view.** `Plasmoid.setInternalAction("configure", action)` replaces Plasma's action, also with `main.xml` still in the package and no `config.qml`. The flyout can be opened straight from `onTriggered`, without a delay, and stays open.
 
-**`QtCore.Settings` with `location` works from plasmashell,** with real booleans and numbers back after a Plasma restart. Rules that follow:
-- Declare every key as a typed property. A `var` property and `value()` return text for a value read from the file (`"false"` is truthy).
-- A value of the wrong type falls back to the property's default by itself; range, an empty string and unknown names are ours to check. A file that cannot be parsed loads as all defaults and is then overwritten.
-- Writes happen about half a second after a change, and a missing key makes it write every key. Detect a first run in `Component.onCompleted` with `value(key) === undefined`, before that write.
+**`QtCore.Settings` with `location` works from plasmashell.** The widget only reads with it (section 4), through `value()`:
+- Everything from the file is text (`"false"` is truthy), and an unquoted comma makes a list. `_read()` converts, and range, an empty string and unknown names are ours to check too.
+- A line without `=` does no harm, but a missing quote hides everything up to the next one, or the end of the file. `devialet-ctl settings` closes it, so that at least the settings it writes can be read again.
+- A first run is a file with none of our keys: `value(key) === undefined` for each.

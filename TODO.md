@@ -265,6 +265,8 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 - [x] OSD 40 px high instead of 56, with round ends of 20
 - [x] Steel blue (`#688AA8`) as the Light theme's accent
 - [x] Hidden setting: a custom accent colour per theme, only in the conf file
+- [x] Hidden setting: a theme of its own for the OSD (`osdTheme`), only in the conf file
+- [x] The conf file keeps the user's comments and explains the hidden settings
 - [ ] Owner check of the OSD in the live widget, in all four themes: its edge over the usual windows and wallpapers, and scrolling fast
 - [ ] New README pictures: `osd.png` shows the old OSD, `themes.png` the old Light slider
 

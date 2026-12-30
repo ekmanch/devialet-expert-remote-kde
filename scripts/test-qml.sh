@@ -17,6 +17,9 @@
 # (Phase 17.1.1). Geometry only: offscreen still renders effects blank, so
 # never add a rendered-pixel assertion here (Phase 17 capture rule).
 #
+# The settings store saves with `devialet-ctl settings`, so the repo's own
+# devialet-ctl is built and put first on PATH.
+#
 # Usage: scripts/test-qml.sh [qmltestrunner args, e.g. -functions or
 #        "PendingAmpState::test_fallback_restarts_from_the_send"]
 set -euo pipefail
@@ -24,6 +27,9 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 QMLTESTRUNNER=${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}
 [ -x "$QMLTESTRUNNER" ] || { echo "qmltestrunner not found at $QMLTESTRUNNER (pacman -S qt6-declarative)" >&2; exit 2; }
 command -v dbus-run-session >/dev/null || { echo "dbus-run-session not found (pacman -S dbus)" >&2; exit 2; }
+
+cargo build --quiet --manifest-path "$REPO/Cargo.toml" -p devialet-ctl
+export PATH="$REPO/target/debug:$PATH"
 
 # --config-file: a session bus with no service activation, see the file's
 # own comment (the desktop style would otherwise auto-start a portal that

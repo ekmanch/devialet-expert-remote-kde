@@ -6,11 +6,15 @@
 // always valid, whatever the file says. Launch at login is not here: its
 // storage is systemd's own unit enablement (DaemonAutostart.qml).
 //
-// QtCore.Settings does not notice a changed file, so a hand edit counts
-// from the next Plasma start.
+// The file is read once, by start(), so a hand edit counts from the next
+// Plasma start. It is written by `devialet-ctl settings`, which keeps the
+// user's comments: QtCore.Settings would delete them (docs/DESIGN.md §4).
+
+pragma ComponentBehavior: Bound
 
 import QtCore
 import QtQuick
+import org.kde.plasma.plasma5support as P5Support
 
 QtObject {
     id: store
@@ -39,10 +43,9 @@ QtObject {
     readonly property real minDb: -96
     readonly property real maxDb: 0
 
-    // The new settings while write() puts them into the file one by one, so
-    // that readers see a write as one change. Otherwise null.
-    property var _writing: null
-    readonly property var _valid: store._writing ?? store.validated(store._stored())
+    // The settings in use. Only ever replaced as a whole, so that readers see
+    // a write as one change.
+    property var _valid: store.defaults
     readonly property string theme: store._valid.theme
     readonly property string panelIconStyle: store._valid.panelIconStyle
     readonly property bool panelIconShowVolume: store._valid.panelIconShowVolume
@@ -63,7 +66,7 @@ QtObject {
     // have a usable one in the file. Hidden: set by hand only (README), as
     // accentLight, accentDark, accentGlass and accentFrosted. Read once by
     // start(). Not in `defaults`, so nothing here writes, repairs or resets
-    // them, and Settings leaves keys it does not know in the file.
+    // them. `devialet-ctl settings` puts their explanation into the file.
     property var accents: ({})
     readonly property var accentNames: ({
         "steel-blue": "#688aa8",
@@ -98,27 +101,21 @@ QtObject {
     // The tests point this at a file of their own.
     property url location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/devialet-expert-remote.conf"
 
-    // Typed, because an untyped property comes back from the file as text
-    // ("false" is truthy). Text that is no number leaves the default.
-    readonly property Settings _file: Settings {
-        location: store.location
-        property string theme: store.defaults.theme
-        property string panelIconStyle: store.defaults.panelIconStyle
-        property bool panelIconShowVolume: store.defaults.panelIconShowVolume
-        property real volumeStepDb: store.defaults.volumeStepDb
-        property real volumeFloorDb: store.defaults.volumeFloorDb
-        property real hardLimitDb: store.defaults.hardLimitDb
-        property real startupVolumeDb: store.defaults.startupVolumeDb
-        property bool chimeEnabled: store.defaults.chimeEnabled
-        property string chimeSourceMode: store.defaults.chimeSourceMode
-        property string chimePinnedTheme: store.defaults.chimePinnedTheme
-        property string chimeSoundFile: store.defaults.chimeSoundFile
-    }
+    // Only for reading with value(): a property in here, or setValue(), would
+    // make Settings write the file.
+    readonly property Settings _file: Settings { location: store.location }
 
-    function _stored() {
-        const values = {};
-        for (const key in store.defaults) values[key] = store._file[key];
-        return values;
+    // A setting from the file, or undefined if it is not there or not usable.
+    // It comes as text, or as a list if it has a comma and no quotes.
+    function _read(key) {
+        const raw = store._file.value(key);
+        if (raw === undefined) return undefined;
+        const text = String(raw).trim();
+        switch (typeof store.defaults[key]) {
+        case "boolean": return /^(true|1)$/i.test(text) ? true : /^(false|0)$/i.test(text) ? false : undefined;
+        case "number": return text !== "" && isFinite(Number(text)) ? Number(text) : undefined;
+        default: return typeof raw === "string" ? raw : undefined;
+        }
     }
 
     // A full set of settings with every bad value replaced by its default.
@@ -147,36 +144,95 @@ QtObject {
         const next = Object.assign({}, store._valid);
         for (const key in store.defaults)
             if (changes[key] !== undefined) next[key] = changes[key];
-        const valid = store.validated(next);
-        store._writing = valid;
-        for (const key in valid) store._file[key] = valid[key];
-        store._writing = null;
+        const old = store._valid;
+        store._valid = store.validated(next);
+        // Also what the validation changed.
+        store._save(Object.keys(store.defaults).filter(key =>
+            changes[key] !== undefined || store._valid[key] !== old[key]));
+    }
+
+    // ---- Saving ----
+    property string settingsCommand: "devialet-ctl settings"
+    // Settings still to be saved. One command runs at a time, because each
+    // one reads the file and replaces it; what changes meanwhile goes into the
+    // next one, with its latest value.
+    property var _unsaved: ({})
+    // The settings the running command saves, or null.
+    property var _saving: null
+    // A failed save is not repeated by itself, but with the next change.
+    property bool _failed: false
+    readonly property bool saved: store._saving === null && !store._failed
+
+    function _save(keys) {
+        for (const key of keys) store._unsaved[key] = store._valid[key];
+        if (store._saving === null) store._startSaving();
+    }
+    // The command strings stay few (docs/DESIGN.md §5): a change is one
+    // setting with one of its values, and Restore defaults is always the same.
+    function _startSaving() {
+        const quoted = text => "'" + String(text).replace(/'/g, "'\\''") + "'";
+        const path = decodeURIComponent(String(store.location).replace(/^file:\/\//, ""));
+        const values = Object.keys(store._unsaved).sort().map(key => " " + quoted(key + "=" + store._unsaved[key]));
+        store._saving = store._unsaved;
+        store._unsaved = {};
+        store._watchdog.restart();
+        store._exec.connectSource(store.settingsCommand + " " + quoted(path) + values.join(""));
+    }
+    function _finishSaving(error) {
+        store._watchdog.stop();
+        const more = Object.keys(store._unsaved).length > 0;
+        store._failed = error !== "";
+        if (store._failed) {
+            console.warn("[SettingsStore] the settings were not saved:", error);
+            store._unsaved = Object.assign({}, store._saving, store._unsaved);
+        }
+        store._saving = null;
+        if (more) store._startSaving();
+    }
+    readonly property P5Support.DataSource _exec: P5Support.DataSource {
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => {
+            disconnectSource(source);
+            const code = data["exit code"];
+            store._finishSaving(code === 0 ? "" : "exit code " + code + " " + String(data["stderr"]).trim());
+        }
+    }
+    // A command that never answers must not block every later save.
+    readonly property Timer _watchdog: Timer {
+        interval: 10000
+        onTriggered: {
+            for (const source of Array.from(store._exec.connectedSources)) store._exec.disconnectSource(source);
+            store._finishSaving("no answer");
+        }
     }
 
     // Call once at startup, with the widget's old Plasma storage. Also
-    // puts the validated values into the file, so that a bad one is gone
-    // from it.
+    // puts missing settings and, in place of bad ones, the validated values
+    // into the file.
     function start(old) {
         store._readAccents();
         store._readOsdTheme();
         const keys = Object.keys(store.defaults);
-        // Before Settings writes its defaults, about half a second from
-        // now. A file with none of our keys, such as one that cannot be
-        // parsed, counts as no file.
+        // A file with none of our keys, such as one that cannot be parsed,
+        // counts as no file.
         if (keys.every(key => store._file.value(key) === undefined)) {
             console.log("[SettingsStore] no settings file yet, copying the settings from Plasma's storage");
-            store.write(old);
+            const first = {};
+            for (const key of keys) first[key] = old[key] ?? store.defaults[key];
+            store.write(first);
             store._oldOpacity = old.transparencyEnabled ? old.transparencyPercent : 100;
             store._convertOldTheme();
             return;
         }
-        // Any other text would read as true, an empty one as false.
-        for (const key of keys) {
-            const raw = store._file.value(key);
-            if (typeof store.defaults[key] === "boolean" && raw !== undefined && !/^(true|false|0|1)$/i.test(String(raw)))
-                store._file[key] = store.defaults[key];
-        }
-        store.write({});
+        const read = {};
+        for (const key of keys) read[key] = store._read(key);
+        const usable = {};
+        for (const key of keys) usable[key] = read[key] ?? store.defaults[key];
+        store._valid = store.validated(usable);
+        // With nothing to repair too: the explanation of the hidden settings
+        // may be missing.
+        store._save(keys.filter(key => read[key] !== store._valid[key]));
     }
 
     // ---- The old opacity slider, turned into a theme on the first run ----
