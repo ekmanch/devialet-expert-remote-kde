@@ -186,12 +186,16 @@ TestCase {
 
     function test_fixed_places() {
         const names = { deviceButton: "8 13 214 36", settingsButton: "239 13 34 36", powerButton: "274 13 36 36",
-            muteButton: "230 71 78 36", volumeBlock: "16 125 288 42", volumeTrack: "65 144 190 4",
+            muteButton: "230 71 78 36", volumeBlock: "16 125 288 42", volumeSlider: "58 125 204 42",
             sourceDivider: "16 182 288 1", sourceRow: "8 193 304 36" };
         const check = when => {
             compare(flyout.implicitWidth, 320, when);
             compare(flyout.implicitHeight, 243, when);
             for (const name in names) compare(place(part(name)), names[name], name + ", " + when);
+            // The only one that depends on the theme, around the same centre line.
+            compare(place(part("volumeTrack")), themes.mode === "light" ? "65 144.5 190 3" : "65 144 190 4", "volumeTrack, " + when);
+            compare(part("volumeFill").height, part("volumeTrack").height, "volumeFill, " + when);
+            compare(part("volumeThumb").mapToItem(flyout, 7, 7).y, 146, "volumeThumb, " + when);
         };
         check("on");
         pending.muted = true;

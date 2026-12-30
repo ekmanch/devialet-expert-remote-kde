@@ -45,6 +45,11 @@
   "note": "Without a connected amplifier the hidden thumb and fill rest at the floor."
  },
  {
+  "key": "^root/flyoutControls/volumeBlock/volumeSlider/volumeTrack(/volumeFill)?$",
+  "dim": "theme",
+  "note": "The design's track is 3 px thick in Light and 4 px in the other themes, around the same centre line."
+ },
+ {
   "key": "^root/flyoutControls/volumeReadout/volumeNumber/(dbValueLabel|dbUnitLabel)$",
   "dim": "vol",
   "note": "The number starts at a fixed place and its unit follows the last digit."

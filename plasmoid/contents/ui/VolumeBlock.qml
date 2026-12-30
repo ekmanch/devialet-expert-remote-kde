@@ -132,10 +132,11 @@ Item {
 
         background: Rectangle {
             objectName: "volumeTrack"
+            // Centred on the thumb, at 21, in either thickness.
             x: 7
-            y: 19
+            y: 21 - height / 2
             width: 190
-            height: 4
+            height: volumeBlock.colors.isLight ? 3 : 4
             radius: 2
             color: volumeBlock.colors.sliderTrack
 
