@@ -4,7 +4,11 @@
 import QtQuick
 
 FlyoutPalette {
+    id: colors
+
     isLight: true
+    // Volume only: Mute and the play button stay amber.
+    themeAccent: "#688aa8"
 
     // ---- Surface ----
     surfaceTop: "#ffffff"
@@ -25,8 +29,8 @@ FlyoutPalette {
     spinnerTrack: "#38e6960e"
 
     // ---- Volume slider ----
-    sliderFill: "#383838"
-    sliderThumb: "#383838"
+    sliderFill: colors.accent
+    sliderThumb: colors.accent
     sliderTrack: "#d7dfe9"
 
     // ---- Power button, on hover or focus ----

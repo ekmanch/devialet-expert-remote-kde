@@ -261,6 +261,7 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 
 ## After Phase 20
 
+- [x] Steel blue (`#688AA8`) as the Light theme's accent
 - [x] Hidden setting: a custom accent colour per theme, only in the conf file
 
 ## Later
