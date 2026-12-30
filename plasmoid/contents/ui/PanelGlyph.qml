@@ -22,7 +22,7 @@
 //               "speaker" - a filled speaker and three waves (stroke 1.7),
 //                         32 % while not lit: one lights above the floor,
 //                         two from a third of the range, three from two
-//                         thirds. All of it at 92 %.
+//                         thirds. All of it at 92 %, so the waves are 1.56.
 //   glyphState  "normal"  - the level at 100 %.
 //               "muted"   - a slash across. Dial and Level: level (and hub)
 //                           at 28 %. The others: the whole glyph at 44 %.
@@ -117,8 +117,8 @@ Item {
     readonly property real needleRoot: Math.sqrt(glyph.hubRadius * glyph.hubRadius - 1)
     readonly property real notchMouth: Math.sqrt(glyph.fillRadius * glyph.fillRadius - 1)
 
-    // The speaker is drawn at 92 % around the center: at the design's size it
-    // is 8 % wider than the Dial and looked too large beside the other panel
+    // The speaker is drawn at 92 % around the center: at full size it is
+    // 8 % wider than the Dial and looked too large beside the other panel
     // icons (docs/DESIGN.md §8).
     readonly property real speakerU: 0.92 * glyph.u
     readonly property int litWaves: !glyph.volumeShown || glyph.clampedFraction <= 0.001 ? 0
@@ -307,8 +307,8 @@ Item {
             }
         }
 
-        // ---- Speaker: the body and the three waves, with the
-        // design's coordinates on a grid of its own, a little smaller. ----
+        // ---- Speaker: the body and the three waves, on a grid of
+        // its own at 92 % (speakerU). ----
         Shape {
             objectName: "speaker"
             anchors.fill: parent
