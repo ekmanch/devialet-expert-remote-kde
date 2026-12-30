@@ -10,6 +10,8 @@ FlyoutPalette {
     surfaceTop: "#ffffff"
     surfaceEnd: "#ffffff"
     menu: "#ffffff"
+    shadowWide: "#30070914"
+    shadowTight: "#22000000"
 
     // ---- Text and lines ----
     ink: "#191c20"

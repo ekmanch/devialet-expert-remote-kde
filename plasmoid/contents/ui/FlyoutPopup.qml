@@ -1,7 +1,7 @@
 // The flyout window: a PlasmaCore.Dialog with NoBackground, the only
 // popup class that drops the theme frame and so allows real transparency
 // (docs/DESIGN.md §3). No KWin blur: plain alpha over the desktop, like
-// the toast.
+// the toast. The shadow is KWin's, outside the window (FlyoutShadow.qml).
 //
 // - `appletInterface` is deliberately not set. With it set,
 //   Dialog::hideEvent() writes popupWidth/popupHeight into the applet's
@@ -234,6 +234,21 @@ PlasmaCore.Dialog {
             popup: flyoutPopup
             root: flyoutMainItem
             uiTarget: flyoutContent
+        }
+
+        // Under the content. Without the C++ plugin the file fails to load and
+        // the flyout just has no shadow.
+        Loader {
+            id: shadowLoader
+            objectName: "flyoutShadow"
+            anchors.fill: parent
+            Component.onCompleted: setSource("FlyoutShadow.qml", {
+                colors: Qt.binding(() => flyoutContent.colors),
+                radius: Qt.binding(() => flyoutContent.theme.radiusLg)
+            })
+            onStatusChanged: {
+                if (shadowLoader.status === Loader.Error) console.warn("[FlyoutPopup] no shadow: the plugin is not installed (scripts/install-shadow-plugin.sh)");
+            }
         }
 
         // With NoBackground, FlyoutContent's own tint Rectangle is the

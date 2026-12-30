@@ -25,6 +25,10 @@ QtObject {
     // The power options and the settings' drop-down lists. Opaque in every
     // theme.
     required property color menu
+    // The two layers of the shadow around the flyout (FlyoutShadow.qml). No
+    // variables of their own in the design: they are on its frames.
+    required property color shadowWide
+    required property color shadowTight
 
     // ---- Text and lines ----
     // Device name, readout, mute, steps, source, focus outline.
