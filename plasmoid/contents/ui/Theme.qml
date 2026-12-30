@@ -41,8 +41,8 @@ QtObject {
     readonly property int panelWidth: 320
     readonly property int panelHeight: 243
     readonly property int radiusLg: 16
-    // The volume OSD: round ends, at its height of 56.
-    readonly property int radiusOsd: 28
+    // The volume OSD: round ends, at its height of 40.
+    readonly property int radiusOsd: 20
     // The flyout's buttons, and the rows of its lists and power options.
     readonly property int radiusControl: 9
     readonly property int radiusSm: 8

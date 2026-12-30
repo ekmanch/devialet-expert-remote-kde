@@ -49,11 +49,13 @@ TestCase {
     }
     function test_size_in_every_theme(data) {
         settings.mode = data.tag;
-        compare([card.width, card.height], [320, 56]);
+        compare([card.width, card.height], [320, 40]);
+        compare(testTheme.radiusOsd, card.height / 2);
         compare([level.x, level.width], [56, 153]);
         // As thick as the slider, and centred in the card.
         compare(track.height, data.tag === "light" ? 3 : 4);
-        compare(level.y + track.y + track.height / 2, 28);
+        compare(level.y + track.y + track.height / 2, 20);
+        compare(icon.y + icon.height / 2, 20);
     }
 
     function test_icon_data() {

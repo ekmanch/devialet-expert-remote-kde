@@ -21,7 +21,7 @@ Item {
     required property bool muted
 
     implicitWidth: 320
-    implicitHeight: 56
+    implicitHeight: 40
 
     FlyoutSurface {
         anchors.fill: parent
@@ -33,7 +33,7 @@ Item {
     LucideIcon {
         objectName: "osdIcon"
         x: 17.5
-        y: 16.5
+        y: 8.5
         size: 23
         // No wave at the floor, one up to half of the range, two above it.
         glyph: card.muted ? "volume-x-osd"
@@ -45,7 +45,7 @@ Item {
     Item {
         objectName: "osdLevel"
         x: 56
-        y: 26
+        y: 18
         width: 153
         height: 4
         opacity: card.muted ? card.theme.unavailableOpacity : 1
@@ -76,7 +76,7 @@ Item {
         theme: card.theme
         x: 215
         width: 64.41
-        boxY: 13.45
+        boxY: 5.45
         boxHeight: 28
         fontLine: 1.366   // Manrope's
         horizontalAlignment: Text.AlignRight
@@ -96,7 +96,7 @@ Item {
         objectName: "osdUnit"
         theme: card.theme
         x: 285.49
-        boxY: 23.59
+        boxY: 15.59
         boxHeight: 17
         text: "dB"
         font.pixelSize: 13
