@@ -59,7 +59,7 @@ The flyout is shown here in the **Glass** theme, except where noted. The blur is
   <img src="docs/media/gifs/settings.gif" alt="Side-scrolling through the settings: General, Volume, Feedback and back" width="640">
 </p>
 
-*Side-scroll anywhere on the settings to slide from tab to tab, with one swipe on a touchpad or one notch on a mouse wheel that tilts.*
+*Swipe sideways on your touchpad, or side-scroll with your mouse, to slide between the tabs.*
 
 <img src="docs/media/screenshots/settings.png" alt="The three settings tabs: General, Volume and Feedback" width="100%">
 
