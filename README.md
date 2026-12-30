@@ -96,7 +96,7 @@ Then add **Devialet Expert Pro Remote** to a panel via **Add Widgets**. If the w
 
 ## Settings file
 
-The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The first start copies them from an older version of the widget. You can edit the file by hand, but the widget only reads it when Plasma starts: log out and back in, or run `plasmashell --replace &`. A value it cannot use is replaced by the default.
+The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The first start copies them from an older version of the widget. You can edit the file by hand, but the widget only reads it when Plasma starts: log out and back in, or run `systemctl --user restart plasma-plasmashell.service`. A value it cannot use is replaced by the default.
 
 Your own comments in the file stay. Start them with `#`, on a line of their own. The widget only changes the lines of the settings you change.
 
@@ -104,7 +104,8 @@ Two small extras are only in the file: a theme of its own for the volume OSD, an
 
 ```ini
 # Two extras that are only set here, by hand. Remove the # in front of a
-# setting to use it, then restart Plasma.
+# setting to use it, then restart Plasma:
+# systemctl --user restart plasma-plasmashell.service
 
 # The volume OSD's own theme: light, dark, glass or frosted.
 # Default: not set, the OSD follows the flyout's theme.

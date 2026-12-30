@@ -20,7 +20,8 @@ use std::path::{Path, PathBuf};
 /// palette's `themeAccent`, and README.md shows the same lines.
 const HIDDEN: &str = "\
 # Two extras that are only set here, by hand. Remove the # in front of a
-# setting to use it, then restart Plasma.
+# setting to use it, then restart Plasma:
+# systemctl --user restart plasma-plasmashell.service
 
 # The volume OSD's own theme: light, dark, glass or frosted.
 # Default: not set, the OSD follows the flyout's theme.
