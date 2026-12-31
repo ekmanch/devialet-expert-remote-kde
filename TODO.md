@@ -271,6 +271,7 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 - [ ] Owner check of the OSD in the live widget, in all four themes: its edge over the usual windows and wallpapers, and scrolling fast
 - [x] New README pictures with the new OSD and the Light theme's steel blue slider: `osd.png`, `osd-themes.png` (new, all four themes), `themes.png` and `demo.gif`
 - [x] Fixed window titles for the flyout and the OSD, so that KWin effects and window rules can tell them apart (`docs/DESIGN.md` §3)
+- [x] `osd-themes.png` retaken with the owner's Better Blur DX fork, which rounds the OSD's blur smoothly (rule: radius 20); the README names the fork as optional
 
 ## Later
 

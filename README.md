@@ -29,6 +29,15 @@ The widget is a normal panel applet: drag it onto any panel via **Add Widgets**,
 
 The flyout is shown here in the **Glass** theme, except where noted. The blur is not part of the widget. It comes from [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), a third-party KWin effect: add `org.kde.plasmashell` to the windows it blurs, with a corner radius of 16. Without it, Glass and Frosted are see-through but not blurred. Dark and Light are solid and look the same either way. The volume OSD asks for its blur itself, so KWin's own blur effect is enough for that one.
 
+The close-up of the [volume OSD in its four themes](#volume-osd) was taken with [my fork of Better Blur DX](https://github.com/ekmanch/better-blur-dx), which rounds the OSD's blur more smoothly. The fork is optional: everything works with the normal Better Blur DX too, but up close the OSD's round ends can look slightly stepped in Glass and Frosted. With the fork, add this rule to `~/.config/kwinrc`, then log out and back in:
+
+```ini
+[Effect-better-blur-dx][CornerRadiusRules][1]
+Class=org.kde.plasmashell
+Title=Devialet Expert Remote OSD
+Radius=20
+```
+
 ### The flyout
 
 <img src="docs/media/screenshots/flyout-glass.png" alt="The flyout in the Glass theme over a sunset" width="100%">
