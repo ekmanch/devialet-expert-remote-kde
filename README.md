@@ -71,6 +71,10 @@ The flyout is shown here in the **Glass** theme, except where noted. The blur is
 
 *Scroll over the panel icon to adjust, and the OSD in the lower part of the screen confirms the new level.*
 
+<img src="docs/media/screenshots/osd-themes.png" alt="The volume OSD in the Light, Dark, Frosted and Glass themes, close up on the same wallpaper" width="100%">
+
+*The OSD in each of the four themes. It follows the flyout's theme unless you give it one of its own.*
+
 ## Requirements
 
 | Component | Version / notes |
