@@ -21,8 +21,9 @@ class WindowShadow : public QQuickPaintedItem
     Q_PROPERTY(qreal radius MEMBER m_radius NOTIFY changed)
     // CSS-like layers, bottom one first: [{ y: 12, blur: 25, color: "#4a070914" }, ...]
     Q_PROPERTY(QVariantList layers MEMBER m_layers NOTIFY changed)
-    // Ask KWin to blur what is behind the card, and nothing outside it. For a
-    // card whose corners are not the ones the user's blur effect is set to.
+    // Ask KWin to blur what is behind the card, as close to its round corners
+    // as whole logical pixels allow. For a card whose corners are not the ones
+    // the user's blur effect is set to.
     Q_PROPERTY(bool ownBlur MEMBER m_ownBlur NOTIFY changed)
 
 public:

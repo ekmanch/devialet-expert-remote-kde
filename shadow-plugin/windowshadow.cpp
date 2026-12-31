@@ -248,16 +248,18 @@ void WindowShadow::paint(QPainter *painter)
     painter->drawImage(QPointF(right, bottom), m_corners[3]);
 }
 
-// A region consists of whole logical pixels. Only those completely inside the
-// card are in it, so no blur shows outside the round corners.
+// A region consists of whole logical pixels, so along the round corners it can
+// only come close to the card. It gets the pixels whose centre is inside: half a
+// pixel off at most, to either side. With only those completely inside, the edge
+// without blur was up to a whole pixel wide and showed as dark steps.
 void WindowShadow::applyBlur()
 {
     const int w = m_window->width(), h = m_window->height();
     QRegion inside;
     for (int y = 0; y < h; ++y) {
-        // Of the pixel row's outer edge, from the centre of the corner's arc.
-        const qreal dy = std::max({m_radius - y, y + 1 - (h - m_radius), 0.0});
-        const int x = int(std::ceil(m_radius - std::sqrt(std::max(m_radius * m_radius - dy * dy, 0.0))));
+        // Of the pixel row's middle, from the centre of the corner's arc.
+        const qreal dy = std::max({m_radius - (y + 0.5), y + 0.5 - (h - m_radius), 0.0});
+        const int x = int(std::ceil(m_radius - std::sqrt(std::max(m_radius * m_radius - dy * dy, 0.0)) - 0.5));
         inside += QRect(x, y, w - 2 * x, 1);
     }
     KWindowEffects::enableBlurBehind(m_window, true, inside);

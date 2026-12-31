@@ -263,6 +263,7 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 
 - [x] New volume OSD from the "Volume OSD › …" frames, in all four themes, with the design's shadow and its own blur region (`docs/DESIGN.md` §6). The old palettes, gold effects, Space Grotesk and JetBrains Mono are gone.
 - [x] OSD 40 px high instead of 56, with round ends of 20
+- [x] OSD blur fits its round ends more closely: no more dark dashes and steps along them in Glass and Frosted (`docs/DESIGN.md` §6)
 - [x] Steel blue (`#688AA8`) as the Light theme's accent
 - [x] Hidden setting: a custom accent colour per theme, only in the conf file
 - [x] Hidden setting: a theme of its own for the OSD (`osdTheme`), only in the conf file
