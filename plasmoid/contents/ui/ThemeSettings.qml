@@ -27,6 +27,12 @@ QtObject {
     // SettingsStore.osdTheme: the OSD's own theme, "" to follow the flyout's.
     property string osdTheme: ""
 
+    // SettingsStore.requestBlur: false leaves the blur to another effect. The
+    // OSD goes by this alone, in every theme (docs/DESIGN.md §6).
+    property bool requestBlur: true
+    // Nothing shows through Light and Dark, so there is nothing to blur.
+    readonly property bool flyoutBlur: ts.requestBlur && ts.flyoutPalette.surfaceTop.a < 1
+
     // Harness-only: when non-empty (any `mode` value), wins over `mode` and
     // `osdTheme`, so captures can pin a theme without writing KConfig. Set through
     // FlyoutContent.themeOverride (a Harness1.UiState key); the harness

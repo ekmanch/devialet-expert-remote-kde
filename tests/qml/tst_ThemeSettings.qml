@@ -30,6 +30,7 @@ TestCase {
         settings.systemDark = true;
         settings.accents = {};
         settings.osdTheme = "";
+        settings.requestBlur = true;
     }
 
     function test_resolution_data() {
@@ -86,6 +87,20 @@ TestCase {
         // A capture pins both.
         settings.harnessOverride = "dark";
         compare(settings.resolvedOsdTheme, "dark");
+    }
+
+    // Only the see-through themes, and none with requestBlur=false.
+    function test_flyout_blur() {
+        for (const [theme, blur] of [["glass", true], ["dark", false], ["frosted", true], ["light", false], ["system", false]]) {
+            settings.mode = theme;
+            compare(settings.flyoutBlur, blur, theme);
+            settings.requestBlur = false;
+            compare(settings.flyoutBlur, false, theme);
+            settings.requestBlur = true;
+        }
+        // The flyout's own theme counts, not the OSD's.
+        settings.osdTheme = "glass";
+        compare(settings.flyoutBlur, false);
     }
 
     // The tokens that show the accent in each theme; all others stay.

@@ -21,7 +21,7 @@
 # Order matters: step 2 hard-depends on the daemon binary from step 1
 # (it fails fast with its own message otherwise); step 3 comes after them
 # because the widget only works once they are in place, and step 4 is last
-# because the widget works without it, just with no shadow. Putting the
+# because the widget works without it, just with no shadow or blur. Putting the
 # cargo/sudo step first means the most likely failures (no Rust toolchain,
 # wrong password) happen before anything is touched.
 #

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds shadow-plugin/, the small C++ QML module that gives the flyout and
-# the OSD their shadow, and copies it into Qt's own QML folder: the only one
-# plasmashell searches without an environment variable. The widget works without it, just
-# with no shadow.
+# the OSD their shadow and the blur behind them, and copies it into Qt's own
+# QML folder: the only one plasmashell searches without an environment
+# variable. The widget works without it, just with neither.
 #
 # Standalone and idempotent like the other step scripts; install.sh runs it as
 # step 4 of 4. When the installed copy is already identical it says so and
