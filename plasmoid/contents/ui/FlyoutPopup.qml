@@ -58,6 +58,9 @@ PlasmaCore.Dialog {
     // binding: CompactRepresentation.qml's onClicked reassigns it.
     visible: false
 
+    // For KWin effects and window rules, not shown anywhere
+    // (docs/DESIGN.md §3). Never translate or change it.
+    title: "Devialet Expert Remote Flyout"
     type: PlasmaCore.Dialog.AppletPopup
     backgroundHints: PlasmaCore.Dialog.NoBackground
     location: Plasmoid.location

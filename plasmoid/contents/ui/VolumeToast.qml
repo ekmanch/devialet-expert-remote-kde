@@ -34,6 +34,9 @@ PlasmaCore.Dialog {
     property real fraction: 0
     property bool muted: false
 
+    // For KWin effects and window rules, not shown anywhere
+    // (docs/DESIGN.md §3). Never translate or change it.
+    title: "Devialet Expert Remote OSD"
     type: PlasmaCore.Dialog.OnScreenDisplay
     flags: Qt.WindowDoesNotAcceptFocus
     outputOnly: true

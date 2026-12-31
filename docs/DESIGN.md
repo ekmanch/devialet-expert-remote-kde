@@ -65,6 +65,8 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **The flyout is a `PlasmaCore.Dialog` with `NoBackground`.** It is the only popup class that drops the theme's frame and so allows real transparency; `AppletPopup` (`PlasmaWindow`) has no `NoBackground`. The Dialog deliberately leaves `appletInterface` unset, so it never writes `popupWidth` / `popupHeight` into the applet's config.
 
+**The flyout and the OSD have fixed window titles,** `Devialet Expert Remote Flyout` and `Devialet Expert Remote OSD`. Nothing shows them; KWin effects and window rules match on them, because both windows have the class of every other Plasma popup (`org.kde.plasmashell`) and without a title of their own KWin reports `plasmashell`. Never translate or change them: a rule someone has made would stop matching.
+
 ## 4. Settings
 
 **`SettingsStore.qml` owns every setting** (Phase 20.3.0): keys, defaults, validation and the file, `~/.config/devialet-expert-remote.conf`. Nothing else reads `Plasmoid.configuration`, except `main.qml` for the first-run copy. Settings change only through `write()`, which takes all settings that depend on each other in one call, validates the result as a whole and shows readers one change, with nothing in between. The file belongs to the user, not to one widget: two widgets would share it, but would not see each other's changes until a restart.
