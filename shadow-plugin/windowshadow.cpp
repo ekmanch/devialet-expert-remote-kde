@@ -185,6 +185,23 @@ struct Shadow {
     }
 };
 
+// A region consists of whole logical pixels, so along the round corners it can
+// only come close to the card. It gets the pixels whose centre is inside: half a
+// pixel off at most, to either side. With only those completely inside, the edge
+// without blur was up to a whole pixel wide and showed as dark steps.
+QRegion cardRegion(const QSize &card, qreal radius)
+{
+    const int w = card.width(), h = card.height();
+    QRegion inside;
+    for (int y = 0; y < h; ++y) {
+        // Of the pixel row's middle, from the centre of the corner's arc.
+        const qreal dy = std::max({radius - (y + 0.5), y + 0.5 - (h - radius), 0.0});
+        const int x = int(std::ceil(radius - std::sqrt(std::max(radius * radius - dy * dy, 0.0)) - 0.5));
+        inside += QRect(x, y, w - 2 * x, 1);
+    }
+    return inside;
+}
+
 KWindowShadowTile::Ptr tile(const QImage &image, const QRect &rect)
 {
     auto t = KWindowShadowTile::Ptr::create();
@@ -212,9 +229,17 @@ void WindowShadow::itemChange(ItemChange change, const ItemChangeData &data)
 {
     if (change == ItemSceneChange && data.window != m_window) {
         m_shadow.destroy();
-        if (m_window) m_window->removeEventFilter(this);
+        if (m_window) {
+            m_window->removeEventFilter(this);
+            disconnect(m_window, nullptr, this, nullptr);
+        }
         m_window = data.window;
-        if (m_window) m_window->installEventFilter(this);
+        m_blurRequested = false;
+        if (m_window) {
+            m_window->installEventFilter(this);
+            // The last moment before each frame, in the GUI thread.
+            connect(m_window, &QQuickWindow::afterAnimating, this, &WindowShadow::applyBlur);
+        }
         m_dirty = true;
         scheduleApply();
     }
@@ -248,31 +273,33 @@ void WindowShadow::paint(QPainter *painter)
     painter->drawImage(QPointF(right, bottom), m_corners[3]);
 }
 
-// A region consists of whole logical pixels, so along the round corners it can
-// only come close to the card. It gets the pixels whose centre is inside: half a
-// pixel off at most, to either side. With only those completely inside, the edge
-// without blur was up to a whole pixel wide and showed as dark steps.
+// Before every frame, because PlasmaCore.Dialog takes the request back whenever
+// it is shown, moved or resized and when the desktop's theme changes. A request
+// and its withdrawal count from the next frame on, so this way no frame goes out
+// without it. Asking again for the same region costs next to nothing:
+// KWindowSystem returns at once.
 void WindowShadow::applyBlur()
 {
-    const int w = m_window->width(), h = m_window->height();
-    QRegion inside;
-    for (int y = 0; y < h; ++y) {
-        // Of the pixel row's middle, from the centre of the corner's arc.
-        const qreal dy = std::max({m_radius - (y + 0.5), y + 0.5 - (h - m_radius), 0.0});
-        const int x = int(std::ceil(m_radius - std::sqrt(std::max(m_radius * m_radius - dy * dy, 0.0)) - 0.5));
-        inside += QRect(x, y, w - 2 * x, 1);
+    if (!m_ownBlur) {
+        if (m_blurRequested) KWindowEffects::enableBlurBehind(m_window, false);
+        m_blurRequested = false;
+        return;
     }
-    KWindowEffects::enableBlurBehind(m_window, true, inside);
-    // It counts from the next frame on, and with unchanged content there would
-    // be none.
-    m_window->update();
+    if (m_window->size() != m_blurSize || m_radius != m_blurRadius) {
+        m_blurSize = m_window->size();
+        m_blurRadius = m_radius;
+        m_blurRegion = cardRegion(m_blurSize, m_radius);
+    }
+    // An empty region would mean the whole window.
+    if (m_blurRegion.isEmpty()) return;
+    KWindowEffects::enableBlurBehind(m_window, true, m_blurRegion);
+    m_blurRequested = true;
 }
 
 void WindowShadow::apply()
 {
-    // Every time: PlasmaCore.Dialog takes the request back whenever it is
-    // shown or its size or theme changes.
-    if (m_ownBlur) applyBlur();
+    // A frame for applyBlur(): with unchanged content there would be none.
+    if (m_ownBlur || m_blurRequested) m_window->update();
 
     // Once created, KWindowShadow puts itself back after a hide and show. A
     // new size or scale needs new tiles.

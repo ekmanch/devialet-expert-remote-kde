@@ -11,6 +11,7 @@
 #include <QPointer>
 #include <QQuickPaintedItem>
 #include <QQuickWindow>
+#include <QRegion>
 #include <QVariantList>
 
 class WindowShadow : public QQuickPaintedItem
@@ -22,8 +23,7 @@ class WindowShadow : public QQuickPaintedItem
     // CSS-like layers, bottom one first: [{ y: 12, blur: 25, color: "#4a070914" }, ...]
     Q_PROPERTY(QVariantList layers MEMBER m_layers NOTIFY changed)
     // Ask KWin to blur what is behind the card, as close to its round corners
-    // as whole logical pixels allow. For a card whose corners are not the ones
-    // the user's blur effect is set to.
+    // as whole logical pixels allow. Can change at any time.
     Q_PROPERTY(bool ownBlur MEMBER m_ownBlur NOTIFY changed)
 
 public:
@@ -48,6 +48,11 @@ private:
     qreal m_radius = 0;
     QVariantList m_layers;
     bool m_ownBlur = false;
+    bool m_blurRequested = false;
+    // What m_blurRegion was made for.
+    QSize m_blurSize;
+    qreal m_blurRadius = 0;
+    QRegion m_blurRegion;
 
     bool m_applyQueued = false;
     bool m_dirty = true;
