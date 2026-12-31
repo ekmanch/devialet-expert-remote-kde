@@ -268,7 +268,7 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 - [x] Hidden setting: a theme of its own for the OSD (`osdTheme`), only in the conf file
 - [x] The conf file keeps the user's comments and explains the hidden settings
 - [ ] Owner check of the OSD in the live widget, in all four themes: its edge over the usual windows and wallpapers, and scrolling fast
-- [ ] New README pictures: `osd.png` shows the old OSD, `themes.png` the old Light slider
+- [x] New README pictures with the new OSD and the Light theme's steel blue slider: `osd.png`, `themes.png` and `demo.gif`
 
 ## Later
 
