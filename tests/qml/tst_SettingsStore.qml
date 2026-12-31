@@ -360,6 +360,42 @@ TestCase {
         compare(readFile("osdTheme"), data.tag);
     }
 
+    // ---- The hidden switch for the blur ----
+    function test_request_blur_data() {
+        return [
+            { tag: "false", expected: false },
+            { tag: "False ", expected: false },
+            { tag: "0", expected: false },
+            { tag: "off", expected: false },
+            { tag: "true", expected: true },
+            { tag: "fals", expected: true },
+            { tag: "", expected: true }
+        ];
+    }
+    // Also a value that is no use, so that a typo can be corrected.
+    function test_request_blur(data) {
+        writeText("[General]\nrequestBlur=" + data.tag + "\n");
+        const store = storeComponent.createObject(tc);
+        store.start(tc.oldDefaults);
+        compare(store.requestBlur, data.expected);
+        store.write({ theme: "dark", hardLimitDb: -20 });
+        store.write(store.defaults);
+        compare(store.requestBlur, data.expected);
+        tryVerify(() => store.saved);
+        store.destroy();
+        wait(0);
+        compare(started({}).requestBlur, data.expected);
+        verify(readText().includes("\nrequestBlur=" + data.tag + "\n"), readText());
+    }
+
+    function test_no_request_blur() {
+        const store = started({});
+        compare(store.requestBlur, true);
+        store.write({ theme: "light" });
+        tryVerify(() => readFile("theme") === "light");
+        compare(readFile("requestBlur"), undefined);
+    }
+
     // ---- Saving with `devialet-ctl settings` ----
     function test_comments_survive_saving() {
         const mine = "; my notes\n[General]\n# the look\ntheme = dark ; for now\n\n; quiet at night\nhardLimitDb=-20\n";
@@ -398,17 +434,19 @@ TestCase {
         const store = started({});
         tryVerify(() => store.saved);
         const text = readText();
-        for (const line of ["#osdTheme=glass", "#accentLight=#688AA8", "#accentDark=#F1CD9E"])
+        for (const line of ["#osdTheme=glass", "#accentLight=#688AA8", "#accentDark=#F1CD9E", "#requestBlur=false"])
             verify(text.includes("\n" + line + "\n"), text);
         compare(store.osdTheme, "");
         compare(store.accents, {});
+        compare(store.requestBlur, true);
         checkValues(store, tc.changed);
 
         // Used by removing the # as the text says.
-        writeText(text.replace("#osdTheme=", "osdTheme=").replace("#accentDark=", "accentDark="));
+        writeText(text.replace("#osdTheme=", "osdTheme=").replace("#accentDark=", "accentDark=").replace("#requestBlur=", "requestBlur="));
         const next = started({});
         compare(next.osdTheme, "glass");
         compare(next.accents, { dark: "#f1cd9e" });
+        compare(next.requestBlur, false);
         checkValues(next, tc.changed);
     }
 

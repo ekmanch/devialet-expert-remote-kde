@@ -4,7 +4,7 @@ How the widget works and why: the settled decisions. Each rule is stated with it
 
 ## 1. Architecture
 
-**Rust + QML, with one exception: `shadow-plugin/`.** A small C++ QML module (Qt Quick and KWindowSystem, built with CMake) that gives the flyout and the OSD their shadow and lets the OSD ask for its own blur, because KWin's interfaces for both can only be reached from C++ (§9; the shadow was the owner's call on 2026-12-30). It does nothing else, and the widget must work without it. No other C++ and no other use of CMake: if a design seems to need more (cxx-qt or similar), stop and flag it.
+**Rust + QML, with one exception: `shadow-plugin/`.** A small C++ QML module (Qt Quick and KWindowSystem, built with CMake) that gives the flyout and the OSD their shadow and lets them ask for blur, because KWin's interfaces for both can only be reached from C++ (§9; the shadow was the owner's call on 2026-12-30). It does nothing else, and the widget must work without it. No other C++ and no other use of CMake: if a design seems to need more (cxx-qt or similar), stop and flag it.
 
 **Panel-pinned applet, not a system tray item.** The tray hosts every applet inside its own shared popup, which draws a back-arrow and title row that no hosted applet can remove; the flyout must be our own panel, edge to edge. `metadata.json` therefore has no `X-Plasma-NotificationArea*` keys (they are what makes an applet tray-eligible). The user adds the widget through "Add Widgets", like Digital Clock.
 
@@ -115,7 +115,17 @@ Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system
 
 **The OSD's own theme is hidden in the same way:** `osdTheme` in the settings file, `light`, `dark`, `glass` or `frosted`, read by `SettingsStore.osdTheme` and never written. Anything else, `system` included, means the OSD follows the flyout. It selects the whole palette, so that theme's custom accent comes with it. The harness's `themeOverride` wins over it, so a capture shows both in the theme it asks for.
 
-**The settings file explains the hidden settings itself:** `devialet-ctl settings` adds a block of comments with the allowed values and the settings commented out, and puts it back at the next start if its first line is gone. The text is `HIDDEN` in `settings.rs`, the README shows the same lines, and a test compares its default accents with the palettes.
+**The switch for the blur is hidden in the same way:** `requestBlur` in the settings file, on by default. With `false` neither the flyout nor the OSD asks for blur (below), so that another blur effect can handle both. The widget cannot detect such an effect.
+
+**The settings file explains the hidden settings itself:** `devialet-ctl settings` adds comments with the allowed values and the settings commented out, in two blocks, and puts a block back at the next start if its first line is gone. The text is `EXPLANATION` in `settings.rs`, the README shows the same lines, and a test compares its default accents with the palettes. A new hidden setting gets a block of its own: files that already have the others would never get it otherwise.
+
+### Blur
+
+**The flyout (in Glass and Frosted) and the OSD ask KWin for blur** (`ownBlur` in the shadow plugin), so both work with KWin's own blur effect and no setup. The flyout does so since 2026-12-31, the owner's call: before, it needed Better Blur DX. In Light and Dark the flyout asks for none, because nothing shows through. The OSD asks in every theme: a Better Blur DX that force-blurs `org.kde.plasmashell` leaves a window that asks for blur itself alone, and would otherwise round the OSD's blur at the flyout's 16 px, which shows outside its ends of 20.
+- **They ask for every logical pixel whose centre is inside the card,** so the blur ends at most half a pixel from the edge, inside or outside. An exact fit is impossible: a region has only whole logical pixels, and an app cannot tell KWin a corner radius (KWin 6.8.4, Better Blur DX 2.6.0). Asking only for the pixels completely inside left an edge without blur of up to one pixel, which showed as dark dashes and steps on the OSD's round ends; asking for more puts light specks outside.
+- **At 200 % that leaves steps of two screen pixels on the round corners,** visible when magnified over a bright background. An effect that rounds the blur itself has none, which is what `requestBlur=false` is for: Better Blur DX with radius 16 for the flyout, and the owner's fork of it with a rule of radius 20 for the OSD.
+- **The plugin repeats the request before every frame** (`QQuickWindow::afterAnimating`). `PlasmaCore.Dialog` takes it back whenever the window is shown, moved or resized and when the desktop's theme changes, and both count from the next frame on. Repeating it only when the window was exposed or resized lost the flyout's blur when the desktop's theme changed while it was open. When testing, look at the second showing too: the first one looks right without any of this.
+- Without the plugin there is no shadow and no blur, and nothing else changes.
 
 ### Flyout
 
@@ -139,11 +149,6 @@ Follow system / Light / Dark / Glass / Frosted (setting `theme`, default `system
 
 **A 320 × 40 pill in the theme's own colours and fonts** (`VolumeToastCard.qml`, its window is `VolumeToast.qml`): icon, level bar and volume, and no words. Muting changes the icon and dims the bar, and the volume stays. Nothing moves with the volume or a mute: every part has a fixed place, and the number is right-aligned with equally wide digits. When it appears, its 1.8 s and its place are Plasma's own OSD's. The height is the owner's call on 2026-12-30: the design drew 56, and everything in it kept its size.
 
-**It asks for its own blur, unlike the flyout** (`ownBlur` in the shadow plugin; why the flyout does not is in section 7). Better Blur DX has one corner radius for all force-blurred windows, the flyout's 16, and with that the blur shows outside the OSD's round ends of 20, in all four themes. It leaves a Plasma window that asks for blur itself alone, so the OSD asks for the pixels of its card.
-- **It asks for every logical pixel whose centre is inside the card** (since 2026-12-31), so the blur ends at most half a pixel from the edge, inside or outside. An exact fit is impossible: a region has only whole logical pixels, and an app cannot tell KWin a corner radius (KWin 6.8.4, Better Blur DX 2.6.0). Asking only for the pixels completely inside left an edge without blur of up to one pixel, which showed as dark dashes and steps on the round ends in Glass and Frosted; asking for more puts light specks outside. Compared in a hidden session at 100, 125, 150 and 200 %; Light and Dark look the same either way.
-- `PlasmaCore.Dialog` takes the request back every time the window is shown, so the plugin repeats it, and asks for a new frame: without one the request never takes effect. The first showing looks right without that, so test the second.
-- KWin's own blur effect follows the request too, so there the OSD is blurred and the flyout is not. Without the plugin the OSD has no shadow, and the blur of a force-blurred plasmashell shows at its corners again.
-
 ### Effects
 
 The panel icon's mute slash is a `MultiEffect` mask, built by these rules, which come from the first light theme's gold effects:
@@ -160,7 +165,7 @@ Offscreen rendering uses the software scenegraph and paints effects blank, so pi
 
 **Flyout radius stays 16 px**, on the main and the settings view (the older mockups draw 12, the Phase 20 design 16; the owner confirmed 16 on 2026-12-28; it matches Better Blur DX's corner radius and the 7.14.0 precedent). The old Darkly corner seam came from Darkly's Bezier frame corner under our circular one; the `NoBackground` Dialog removed the frame, so it is gone. Don't hand-replicate a theme's corner curve.
 
-**No blur setting, and the flyout does not ask for blur.** `KWindowEffects::enableBlurBehind` is C++ only, and the shadow plugin uses it for the OSD alone (section 6), not for the flyout: a requested region consists of whole logical pixels, so at 200 % the blur ends in steps of two screen pixels along the round corners (tried on 2026-12-30), while Better Blur DX rounds a force-blurred window smoothly. Users can get a frosted flyout themselves by adding `org.kde.plasmashell` to Better Blur DX's force-blur list (corner radius 16 to match); the widget neither ships nor controls it, so the theme is the only appearance control we own.
+**No blur setting in the flyout's settings view.** The theme is the only appearance control there. Whether the widget asks for blur at all is a hidden setting (`requestBlur`, section 6), because it only matters to people who have replaced KWin's blur effect. The widget neither ships nor configures one.
 
 **Real transparency is impossible on a shell-managed popup** (`AppletPopup` has no `NoBackground`; a theme's translucent frame is the theme's doing), which is why the flyout is a hand-built `Dialog` (section 3).
 
@@ -201,7 +206,7 @@ Measured on 2026-12-28 with the throwaway applet in `tools/spike-flyout-20/` (Pl
 - **The flyout paints the rest itself,** a thin sliver between the card's round corners and KWin's part, inside its own window at the screen's resolution. Without it a light arc stays along each corner.
 - Along the straight edges the first screen pixel stays too light and the second too dark, by about 5 % opacity. That is KWin's scaling too; it shows only when magnified.
 - The shadow also falls on the panel: hardly visible with the panel at the top, stronger at the bottom, where it points at the panel.
-- Only `FlyoutShadow.qml` and `OsdShadow.qml` import the plugin, each loaded by a `Loader`. Without the plugin the flyout has no shadow and nothing else changes.
+- Only `FlyoutShadow.qml` and `OsdShadow.qml` import the plugin, each loaded by a `Loader`. Without the plugin the flyout has no shadow and no blur, and nothing else changes.
 - The OSD's shadow works the same way, with its own two layers from the design, equal in all four themes. Its ends are half circles, so there is no straight part between two corner tiles: they are one pixel shorter than the radius.
 
 **The flyout can change size while open.** 342 × 316 and 320 × 243 were switched 20 times on the top panel and 25 times on the bottom one. In the 60 fps recordings, 6 and 7 of those switches had one in-between frame: the new content stretched or cut to the old size, or the new width still at the old position (11 px sideways). The rest changed in one step. The height causes such a frame as well, so equal widths would not remove it. **Decided on 2026-12-29:** the settings view is 320 × 243 like the main view, so the flyout never changes size while open. Should that ever change: raise the `Layout.maximum*` hints before the minimums when growing and lower the minimums first when shrinking: KWin ends the client with a protocol error if a commit ever has minimum > maximum. Left and right panels are checked in 20.8.0.

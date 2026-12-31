@@ -272,6 +272,8 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 - [x] New README pictures with the new OSD and the Light theme's steel blue slider: `osd.png`, `osd-themes.png` (new, all four themes), `themes.png` and `demo.gif`
 - [x] Fixed window titles for the flyout and the OSD, so that KWin effects and window rules can tell them apart (`docs/DESIGN.md` §3)
 - [x] `osd-themes.png` retaken with the owner's Better Blur DX fork, which rounds the OSD's blur smoothly (rule: radius 20); the README names the fork as optional
+- [x] The flyout asks for its own blur in Glass and Frosted, so KWin's own blur effect is enough for it too (`docs/DESIGN.md` §6)
+- [x] Hidden setting: `requestBlur=false`, only in the conf file, for people who use another blur effect
 
 ## Later
 

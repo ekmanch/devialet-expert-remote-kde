@@ -98,6 +98,18 @@ QtObject {
         store.osdTheme = known ? text : "";
     }
 
+    // Whether the flyout and the OSD ask KWin for blur. Hidden and kept in the
+    // file like the accents: `requestBlur`, false for people whose blur comes
+    // from another effect.
+    property bool requestBlur: true
+    function _readRequestBlur() {
+        const raw = store._file.value("requestBlur");
+        const text = String(raw ?? "true").trim().toLowerCase();
+        const off = ["false", "0", "off"].includes(text);
+        if (!off && !["true", "1", "on"].includes(text)) console.warn("[SettingsStore] requestBlur is neither true nor false:", raw);
+        store.requestBlur = !off;
+    }
+
     // The tests point this at a file of their own.
     property url location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/devialet-expert-remote.conf"
 
@@ -224,6 +236,7 @@ QtObject {
     function _load() {
         store._readAccents();
         store._readOsdTheme();
+        store._readRequestBlur();
         const values = {};
         for (const key in store.defaults) values[key] = store._read(key) ?? store._valid[key];
         store._valid = store.validated(values);

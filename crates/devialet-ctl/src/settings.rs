@@ -3,9 +3,9 @@
 //! Qt, which deletes every comment on each save (docs/DESIGN.md §4).
 //!
 //! Only the lines of the given keys change; `?=` only adds a missing key, as in
-//! a makefile. Also puts the explanation of the
-//! settings that are only set by hand (`HIDDEN`) into the file if it is not
-//! there. A file that needs no change is not written.
+//! a makefile. Also puts the explanation of the settings that are only set by
+//! hand (`EXPLANATION`) into the file if it is not there. A file that needs no
+//! change is not written.
 //!
 //! The rules for reading a line are Qt's (QSettings, INI format): the last of
 //! several lines with the same key counts, `;` starts a comment, also after a
@@ -16,10 +16,12 @@ use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-/// Its first line is how the block is found again. The accents are each
-/// palette's `themeAccent`, and README.md shows the same lines.
+/// Each block's first line is how it is found again, so keep those as they are.
+/// README.md shows the same lines. The accents are each palette's `themeAccent`.
+const EXPLANATION: [&str; 2] = [HIDDEN, BLUR];
+
 const HIDDEN: &str = "\
-# Two extras that are only set here, by hand. Remove the # in front of a
+# Extras that are only set here, by hand. Remove the # in front of a
 # setting to use it, then restart Plasma:
 # systemctl --user restart plasma-plasmashell.service
 
@@ -34,6 +36,19 @@ const HIDDEN: &str = "\
 #accentDark=#F1CD9E
 #accentGlass=#F1CD9E
 #accentFrosted=#F1CD9E";
+
+/// A block of its own, because files with the first one are older than this
+/// setting.
+const BLUR: &str = "\
+# The blur behind the flyout (in Glass and Frosted) and the volume OSD. Leave
+# this on with KWin's own blur effect, which needs no setup. If you use another
+# blur effect in its place, such as Better Blur DX, set this to false and set up
+# the blur there.
+# Default: true.
+#requestBlur=false";
+
+/// The first line of `HIDDEN` while it had two settings.
+const OLD_START: &str = "# Two extras that are only set here, by hand. Remove the # in front of a";
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let (path, pairs) = args.split_first().ok_or("settings: no file given")?;
@@ -123,22 +138,37 @@ fn set(lines: &mut Vec<String>, key: &str, value: &str) {
 }
 
 fn add_hidden(lines: &mut Vec<String>) {
-    if lines.iter().any(|l| is_hidden_start(l)) {
-        return;
+    for line in lines.iter_mut().filter(|l| same_comment(l, OLD_START)) {
+        *line = first_line(HIDDEN).into();
     }
-    let block: Vec<String> = HIDDEN
-        .lines()
-        // No example for a setting that is already in use.
-        .filter(|l| !l.strip_prefix('#').and_then(key_of).is_some_and(|key| find(lines, key).is_some()))
-        .map(String::from)
-        .collect();
-    let section = general(lines);
-    let at = after_text(lines, section.0, section.1);
-    lines.splice(at..at, std::iter::once(String::new()).chain(block));
+    for text in EXPLANATION {
+        if lines.iter().any(|l| same_comment(l, first_line(text))) {
+            continue;
+        }
+        let block: Vec<String> = text
+            .lines()
+            // No example for a setting that is already in use.
+            .filter(|l| !l.strip_prefix('#').and_then(key_of).is_some_and(|key| find(lines, key).is_some()))
+            .map(String::from)
+            .collect();
+        let section = general(lines);
+        let at = after_text(lines, section.0, section.1);
+        lines.splice(at..at, std::iter::once(String::new()).chain(block));
+    }
 }
 
 fn is_hidden_start(line: &str) -> bool {
-    HIDDEN.lines().next() == Some(line.trim())
+    same_comment(line, OLD_START) || EXPLANATION.iter().any(|text| same_comment(line, first_line(text)))
+}
+
+/// Editors that comment lines in and out may drop the space after the `#`.
+fn same_comment(a: &str, b: &str) -> bool {
+    let text = |line: &str| line.trim().strip_prefix('#').map(|rest| rest.trim().to_string());
+    text(a).is_some() && text(a) == text(b)
+}
+
+fn first_line(text: &str) -> &str {
+    text.lines().next().unwrap_or_default()
 }
 
 /// The last line that sets `key`.
@@ -249,11 +279,15 @@ mod tests {
     use super::*;
     use std::os::unix::fs::{symlink, PermissionsExt};
 
+    fn explanation() -> String {
+        EXPLANATION.join("\n\n")
+    }
+
     /// Without the explanation, which its own tests cover.
     fn changed(text: &str, changes: &[(&str, &str)]) -> String {
         let new = updated(text, changes);
         assert_eq!(updated(&new, changes), new, "a second save changes nothing");
-        new.replace(&format!("\n{HIDDEN}\n"), "")
+        new.replace(&format!("\n{}\n", explanation()), "")
     }
 
     #[test]
@@ -267,8 +301,8 @@ mod tests {
     fn new_keys_go_to_the_end_of_general_above_the_explanation() {
         assert_eq!(changed("[General]\na=1\n\n[Other]\nb=2\n", &[("c", "3")]), "[General]\na=1\nc=3\n\n[Other]\nb=2\n");
         let new = updated("", &[("a", "1")]);
-        assert_eq!(new, format!("[General]\na=1\n\n{HIDDEN}\n"));
-        assert_eq!(updated(&new, &[("b", "2")]), format!("[General]\na=1\nb=2\n\n{HIDDEN}\n"));
+        assert_eq!(new, format!("[General]\na=1\n\n{}\n", explanation()));
+        assert_eq!(updated(&new, &[("b", "2")]), format!("[General]\na=1\nb=2\n\n{}\n", explanation()));
     }
 
     #[test]
@@ -323,12 +357,34 @@ mod tests {
     #[test]
     fn the_explanation_is_added_once_and_leaves_used_settings_alone() {
         let new = updated("[General]\nosdTheme=dark\naccentGlass=#123456\n", &[]);
-        assert!(new.starts_with("[General]\nosdTheme=dark\naccentGlass=#123456\n\n# Two extras"), "{new}");
+        assert!(new.starts_with("[General]\nosdTheme=dark\naccentGlass=#123456\n\n# Extras"), "{new}");
         assert!(!new.contains("#osdTheme=") && !new.contains("#accentGlass="), "{new}");
         assert!(new.contains("#accentDark=#F1CD9E\n"), "{new}");
         // Used by removing the # in place.
         let used = updated("", &[]).replace("#osdTheme=glass", "osdTheme=glass");
         assert_eq!(updated(&used, &[]), used);
+    }
+
+    #[test]
+    fn a_file_from_before_the_blur_setting_gets_its_explanation_too() {
+        let old = format!("[General]\na=1\n\n{HIDDEN}\n# mine\n\n[Other]\nb=2\n")
+            .replace(first_line(HIDDEN), OLD_START)
+            .replace("#osdTheme=glass", "osdTheme=dark");
+        let new = updated(&old, &[]);
+        let hidden = HIDDEN.replace("#osdTheme=glass", "osdTheme=dark");
+        assert_eq!(new, format!("[General]\na=1\n\n{hidden}\n# mine\n\n{BLUR}\n\n[Other]\nb=2\n"));
+        assert_eq!(updated(&new, &[]), new);
+
+        // As left by an editor that drops the space.
+        let spaceless = new.replace("\n# ", "\n#");
+        assert_eq!(updated(&spaceless, &[]), spaceless);
+
+        // Set by hand before the explanation was there, and used as it says.
+        let set = updated("[General]\nrequestBlur=false\n", &[("a", "1")]);
+        assert!(set.starts_with("[General]\nrequestBlur=false\na=1\n\n# Extras"), "{set}");
+        assert!(set.contains(first_line(BLUR)) && !set.contains("#requestBlur="), "{set}");
+        let used = new.replace("#requestBlur=false", "requestBlur=false");
+        assert_eq!(updated(&used, &[("a", "2")]), used.replace("a=1", "a=2"));
     }
 
     #[test]

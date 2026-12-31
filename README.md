@@ -27,9 +27,13 @@ Control your Devialet Expert Pro amplifier from your Plasma panel — volume, so
 
 The widget is a normal panel applet: drag it onto any panel via **Add Widgets**, click it for the flyout, scroll it for volume.
 
-The flyout is shown here in the **Glass** theme, except where noted. The blur is not part of the widget. It comes from [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), a third-party KWin effect: add `org.kde.plasmashell` to the windows it blurs, with a corner radius of 16. Without it, Glass and Frosted are see-through but not blurred. Dark and Light are solid and look the same either way. The volume OSD asks for its blur itself, so KWin's own blur effect is enough for that one.
+The flyout is shown here in the **Glass** theme, except where noted. In Glass and Frosted what is behind the flyout and the volume OSD is blurred, and KWin's own blur effect is enough for that: the widget asks for the blur itself, so there is nothing to set up. If the effect is turned off in System Settings, both themes are see-through but not blurred. Dark and Light are solid and look the same either way.
 
-The close-up of the [volume OSD in its four themes](#volume-osd) was taken with [my fork of Better Blur DX](https://github.com/ekmanch/better-blur-dx), which rounds the OSD's blur more smoothly. The fork is optional: everything works with the normal Better Blur DX too, but up close the OSD's round ends can look slightly stepped in Glass and Frosted. With the fork, add this rule to `~/.config/kwinrc`, then log out and back in:
+### Using another blur effect
+
+If you use another blur effect in place of KWin's, such as [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx), set `requestBlur=false` in the widget's [settings file](#settings-file) and restart Plasma. The widget then asks for no blur, and you set it up in that effect. In Better Blur DX, add `org.kde.plasmashell` to the windows it blurs, with a corner radius of 16, which is the flyout's.
+
+The blur that KWin draws can only end on whole pixels, so up close the round corners look slightly stepped. For perfectly smooth corners on both the flyout and the OSD, use [my fork of Better Blur DX](https://github.com/ekmanch/better-blur-dx), set up as above. The OSD's ends are rounder than the flyout's corners, and the fork can give it a radius of its own, 20. The normal Better Blur DX has one radius for all windows, so there some blur shows outside the OSD's ends. Add this rule to `~/.config/kwinrc`, then log out and back in:
 
 ```ini
 [Effect-better-blur-dx][CornerRadiusRules][1]
@@ -37,6 +41,8 @@ Class=org.kde.plasmashell
 Title=Devialet Expert Remote OSD
 Radius=20
 ```
+
+The pictures here were taken with Better Blur DX, the close-up of the [volume OSD in its four themes](#volume-osd) with the fork.
 
 ### The flyout
 
@@ -91,7 +97,7 @@ Radius=20
 | KDE Plasma | 6.0 or later |
 | systemd | user session (`systemctl --user`), for the background daemon |
 | Rust toolchain | `cargo` — the installer builds the three binaries from source |
-| CMake and a C++ compiler | for the shadow of the flyout and the OSD, a small plugin the installer builds; also needs the development files of Qt 6 Declarative and KWindowSystem, which on Arch come with Plasma (elsewhere `-dev` / `-devel` packages) |
+| CMake and a C++ compiler | for the shadow of the flyout and the OSD and the blur behind them, a small plugin the installer builds; also needs the development files of Qt 6 Declarative and KWindowSystem, which on Arch come with Plasma (elsewhere `-dev` / `-devel` packages) |
 | `kpackagetool6`, `jq`, `sudo` | used by the installer; `kpackagetool6` ships with Plasma (package `kpackage` on Arch) |
 | Devialet Expert Pro | on the same LAN as this machine; developed and tested on an Expert 140 Pro, protocol shared across the Expert / Expert Pro line |
 
@@ -113,10 +119,10 @@ The widget keeps its settings in `~/.config/devialet-expert-remote.conf`. The fi
 
 Your own comments in the file stay. Start them with `#`, on a line of their own. The widget only changes the lines of the settings you change.
 
-Two small extras are only in the file: a theme of its own for the volume OSD, and your own accent color for each theme. The widget adds these lines to the file, so you only have to remove a `#` and change the value:
+Three small extras are only in the file: a theme of its own for the volume OSD, your own accent color for each theme, and a switch for the blur, for people who [use another blur effect](#using-another-blur-effect). The widget adds these lines to the file, so you only have to remove a `#` and change the value:
 
 ```ini
-# Two extras that are only set here, by hand. Remove the # in front of a
+# Extras that are only set here, by hand. Remove the # in front of a
 # setting to use it, then restart Plasma:
 # systemctl --user restart plasma-plasmashell.service
 
@@ -131,6 +137,13 @@ Two small extras are only in the file: a theme of its own for the volume OSD, an
 #accentDark=#F1CD9E
 #accentGlass=#F1CD9E
 #accentFrosted=#F1CD9E
+
+# The blur behind the flyout (in Glass and Frosted) and the volume OSD. Leave
+# this on with KWin's own blur effect, which needs no setup. If you use another
+# blur effect in its place, such as Better Blur DX, set this to false and set up
+# the blur there.
+# Default: true.
+#requestBlur=false
 ```
 
 In Light the accent colors the volume slider and the OSD's bar. In the other themes it also colors Mute and the accents in the settings. An OSD with its own theme uses that theme's accent color. Restore defaults leaves these settings alone.
@@ -152,7 +165,7 @@ Three small parts in Rust and QML, and a C++ plugin for one detail:
 - **The plasmoid** (`plasmoid/`) — QML for the panel icon, the flyout with its settings, and the OSD.
 - **`devialet-remote-daemon`** — a small Rust service, run by `systemd --user`, that listens for the amplifier's UDP status broadcasts and publishes the current state over D-Bus. The plasmoid reads that state via property change notifications, so nothing polls.
 - **`devialet-ctl`** — a single-shot Rust command the plasmoid runs for each action (volume, mute, power, source), sending one UDP command packet to the amplifier. It also saves the settings file. `devialet-chime` plays the volume feedback tone the same way.
-- **The shadow plugin** (`shadow-plugin/`) — asks KWin to draw the shadow around the flyout and the OSD, and to blur only what is behind the OSD's round shape, which QML cannot do. Without it both work the same, just with no shadow.
+- **The shadow plugin** (`shadow-plugin/`) — asks KWin to draw the shadow around the flyout and the OSD, and to blur what is behind their round shapes, which QML cannot do. Without it both work the same, just with no shadow and no blur.
 
 Packet building and parsing live in a dependency-free protocol crate (`crates/protocol`), shared by the daemon and the CLI and covered by byte-exact tests. The protocol itself is documented in [`docs/protocol.md`](docs/protocol.md).
 

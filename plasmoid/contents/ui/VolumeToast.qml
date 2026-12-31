@@ -65,10 +65,13 @@ PlasmaCore.Dialog {
         }
 
         // Under the card. Without the C++ plugin the file fails to load and
-        // the OSD just has no shadow.
+        // the OSD just has no shadow and asks for no blur.
         Loader {
             anchors.fill: parent
-            Component.onCompleted: setSource("OsdShadow.qml", { radius: toast.theme.radiusOsd })
+            Component.onCompleted: setSource("OsdShadow.qml", {
+                radius: toast.theme.radiusOsd,
+                ownBlur: Qt.binding(() => toast.themeSettings.requestBlur)
+            })
         }
 
         VolumeToastCard {
