@@ -38,11 +38,9 @@ PlasmoidItem {
     // Every setting (see SettingsStore.qml).
     SettingsStore {
         id: settingsStore
-        systemSchemeKnown: systemScheme.source !== "start"
-        systemDark: systemScheme.dark
     }
     Component.onCompleted: {
-        settingsStore.start(Plasmoid.configuration);
+        settingsStore.start();
         // Plasma's own text, already translated and with the widget's name.
         configureAction.text = Plasmoid.internalAction("configure")?.text ?? "Configure…";
         Plasmoid.setInternalAction("configure", configureAction);

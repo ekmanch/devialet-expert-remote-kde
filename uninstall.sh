@@ -30,9 +30,8 @@
 #
 # Deliberately NOT removed: the daemon's persisted amp selection
 # (~/.config/devialet-remote-daemon/) and the widget's own settings
-# (~/.config/devialet-expert-remote.conf, and those of older versions in
-# Plasma's appletsrc) - user data, and Plasma owns the last one. All are
-# named in the closing note so the user can delete them by hand.
+# (~/.config/devialet-expert-remote.conf) - user data. Both are named in
+# the closing note so the user can delete them by hand.
 # Removing the package also does not remove a widget instance from a
 # panel; Plasma keeps a placeholder until the user removes it there.
 
@@ -283,6 +282,5 @@ fi
 if [ -f "$SETTINGS_FILE" ]; then
     echo "    ${SETTINGS_FILE}   (the widget's settings)"
 fi
-echo "    settings of older widget versions inside ~/.config/plasma-org.kde.plasma.desktop-appletsrc (Plasma-owned)"
 echo "  If the widget is still on a panel, remove it there (right-click -> Remove);"
 echo "  Plasma shows a placeholder for the missing package after its next restart."

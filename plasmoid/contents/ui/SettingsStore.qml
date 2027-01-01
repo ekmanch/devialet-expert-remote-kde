@@ -242,46 +242,15 @@ QtObject {
         store._valid = store.validated(values);
     }
 
-    // Call once at startup, with the widget's old Plasma storage. Also
-    // puts missing settings and, in place of bad ones, the validated values
-    // into the file.
-    function start(old) {
+    // Call once at startup. Also puts missing settings and, in place of bad
+    // ones, the validated values into the file.
+    function start() {
         store._load();
         const keys = Object.keys(store.defaults);
-        const missing = keys.filter(key => store._file.value(key) === undefined);
-        for (const key of missing) store._ifMissing[key] = true;
-        // A file with none of our keys, such as one that cannot be parsed,
-        // counts as no file.
-        if (missing.length === keys.length) {
-            console.log("[SettingsStore] no settings file yet, copying the settings from Plasma's storage");
-            const first = {};
-            for (const key of keys) first[key] = old[key] ?? store.defaults[key];
-            store._valid = store.validated(first);
-            store._save(keys);
-            store._oldOpacity = old.transparencyEnabled ? old.transparencyPercent : 100;
-            store._convertOldTheme();
-            return;
-        }
+        for (const key of keys)
+            if (store._file.value(key) === undefined) store._ifMissing[key] = true;
         // With nothing to repair too: the explanation of the hidden settings
         // may be missing.
         store._save(keys.filter(key => store._read(key) !== store._valid[key]));
-    }
-
-    // ---- The old opacity slider, turned into a theme on the first run ----
-    // Bound to SystemScheme in main.qml. Its answer arrives after start().
-    property bool systemSchemeKnown: false
-    property bool systemDark: true
-    onSystemSchemeKnownChanged: store._convertOldTheme()
-
-    // -1: nothing (left) to convert.
-    property int _oldOpacity: -1
-    function _convertOldTheme() {
-        if (store._oldOpacity < 0) return;
-        if (store._oldOpacity < 80) {
-            if (store.theme === "system" && !store.systemSchemeKnown) return;
-            if (store.theme === "dark" || (store.theme === "system" && store.systemDark))
-                store.write({ theme: store._oldOpacity < 45 ? "glass" : "frosted" });
-        }
-        store._oldOpacity = -1;
     }
 }

@@ -1,6 +1,6 @@
-// QtTest for the settings store: first run, the copy from Plasma's old
-// storage, bad values and the volume limits. Run by scripts/test-qml.sh,
-// which gives the files a temporary directory of their own.
+// QtTest for the settings store: first run, bad values, the volume limits,
+// the hidden settings and saving. Run by scripts/test-qml.sh, which gives
+// the files a temporary directory of their own.
 
 import QtCore
 import QtQuick
@@ -15,13 +15,6 @@ TestCase {
     property int files: 0
     property url location
 
-    // What Plasma's storage holds when nothing was ever changed.
-    readonly property var oldDefaults: ({
-        theme: "system", transparencyEnabled: true, transparencyPercent: 90,
-        panelIconStyle: "dial", panelIconShowVolume: true,
-        volumeStepDb: 1, volumeFloorDb: -50, hardLimitDb: -10, startupVolumeDb: -40,
-        chimeEnabled: true, chimeSourceMode: "follow", chimePinnedTheme: "ocean", chimeSoundFile: ""
-    })
     // Different from the default in every key.
     readonly property var changed: ({
         theme: "light", panelIconStyle: "level", panelIconShowVolume: false,
@@ -68,76 +61,40 @@ TestCase {
         const file = createTemporaryObject(fileComponent, tc);
         return file.value(key);
     }
-    function started(old) {
+    function started() {
         const store = createTemporaryObject(storeComponent, tc);
-        store.start(Object.assign({}, tc.oldDefaults, old));
+        store.start();
         return store;
     }
     function checkValues(store, expected) {
         for (const key in expected) compare(store[key], expected[key], key);
     }
 
-    function test_first_run_with_old_defaults() {
-        const store = started({});
+    function test_first_run_writes_the_defaults() {
+        const store = started();
         checkValues(store, store.defaults);
+        tryVerify(() => store.saved);
+        for (const key in store.defaults) compare(String(readFile(key)), String(store.defaults[key]), key);
     }
 
-    function test_first_run_copies_every_setting() {
-        const store = started(tc.changed);
-        compare(Object.keys(tc.changed).sort(), Object.keys(store.defaults).sort());
-        checkValues(store, tc.changed);
-    }
-
-    function test_settings_survive_a_restart_and_are_copied_once() {
+    function test_settings_survive_a_restart() {
         const first = storeComponent.createObject(tc);
-        first.start(Object.assign({}, tc.oldDefaults, tc.changed));
+        first.start();
+        compare(Object.keys(tc.changed).sort(), Object.keys(first.defaults).sort());
+        first.write(tc.changed);
         tryVerify(() => first.saved);
         first.destroy();
         wait(0);
-        const store = started({ theme: "dark", transparencyPercent: 30, hardLimitDb: -5 });
-        checkValues(store, tc.changed);
+        checkValues(started(), tc.changed);
     }
 
-    function test_old_opacity_data() {
-        return [
-            { tag: "dark 100", theme: "dark", percent: 100, expected: "dark" },
-            { tag: "dark 80", theme: "dark", percent: 80, expected: "dark" },
-            { tag: "dark 79", theme: "dark", percent: 79, expected: "frosted" },
-            { tag: "dark 45", theme: "dark", percent: 45, expected: "frosted" },
-            { tag: "dark 44", theme: "dark", percent: 44, expected: "glass" },
-            { tag: "dark 0", theme: "dark", percent: 0, expected: "glass" },
-            { tag: "dark, transparency off", theme: "dark", enabled: false, percent: 30, expected: "dark" },
-            { tag: "light", theme: "light", percent: 30, expected: "light" },
-            { tag: "glass stays", theme: "glass", percent: 60, expected: "glass" },
-            { tag: "system, dark desktop, 60", theme: "system", percent: 60, dark: true, expected: "frosted" },
-            { tag: "system, dark desktop, 30", theme: "system", percent: 30, dark: true, expected: "glass" },
-            { tag: "system, dark desktop, 90", theme: "system", percent: 90, dark: true, expected: "system" },
-            { tag: "system, light desktop", theme: "system", percent: 30, dark: false, expected: "system" }
-        ];
-    }
-    function test_old_opacity(data) {
-        const store = started({ theme: data.theme, transparencyEnabled: data.enabled !== false, transparencyPercent: data.percent });
-        // The desktop's answer comes later; nothing is decided without it.
-        if (data.theme === "system") compare(store.theme, "system");
-        store.systemDark = data.dark === true;
-        store.systemSchemeKnown = true;
-        compare(store.theme, data.expected);
-        // Only once.
-        store.write({ theme: "dark" });
-        store.systemSchemeKnown = false;
-        store.systemSchemeKnown = true;
-        compare(store.theme, "dark");
-    }
-
-    // The file is there: the old storage no longer counts.
     function test_missing_key_reads_as_default() {
         writeFile({ hardLimitDb: "-20" });
-        const store = started({ theme: "light", hardLimitDb: -5 });
+        const store = started();
         checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -20 }));
     }
 
-    // Counts as no file: the settings come from the old storage once more,
-    // and the file is a proper one afterwards.
+    // Starts with the defaults, and the file is a proper one afterwards.
     function test_file_without_our_settings_data() {
         return [
             { tag: "empty", text: "" },
@@ -149,18 +106,20 @@ TestCase {
     function test_file_without_our_settings(data) {
         writeText(data.text);
         const first = storeComponent.createObject(tc);
-        first.start(Object.assign({}, tc.oldDefaults, tc.changed));
-        checkValues(first, tc.changed);
+        first.start();
+        checkValues(first, first.defaults);
+        tryVerify(() => first.saved);
+        first.write(tc.changed);
         tryVerify(() => first.saved);
         first.destroy();
         wait(0);
-        checkValues(started({}), tc.changed);
+        checkValues(started(), tc.changed);
     }
 
     // The settings that can still be read are kept.
     function test_broken_line_keeps_the_other_settings() {
         writeText("[General]\nhardLimitDb=-20\n}{ hello\ntheme=glass\n");
-        const store = started(tc.changed);
+        const store = started();
         checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -20, theme: "glass" }));
     }
 
@@ -185,7 +144,7 @@ TestCase {
     }
     function test_bad_value(data) {
         writeFile({ [data.key]: data.value });
-        const store = started({});
+        const store = started();
         checkValues(store, store.defaults);
         // The file is repaired too.
         tryVerify(() => String(readFile(data.key)) === String(store.defaults[data.key]));
@@ -204,7 +163,7 @@ TestCase {
     }
     function test_limits(data) {
         writeFile({ volumeFloorDb: data.floor, hardLimitDb: data.limit, startupVolumeDb: data.startup });
-        const loaded = started({});
+        const loaded = started();
         compare([loaded.volumeFloorDb, loaded.hardLimitDb, loaded.startupVolumeDb], data.expected);
         loaded.write(loaded.defaults);
         checkValues(loaded, loaded.defaults);
@@ -214,7 +173,8 @@ TestCase {
 
     // The bindings see every step of a write, and each one must be valid.
     function test_limits_are_valid_during_a_write() {
-        const store = started({ volumeFloorDb: -90, hardLimitDb: -89, startupVolumeDb: -89 });
+        writeFile({ volumeFloorDb: -90, hardLimitDb: -89, startupVolumeDb: -89 });
+        const store = started();
         let bad = 0;
         store._validChanged.connect(() => {
             const v = store._valid;
@@ -230,7 +190,8 @@ TestCase {
 
     // Readers go from the old values to the new ones, with nothing between.
     function test_a_write_is_one_change() {
-        const store = started({ volumeFloorDb: -90, hardLimitDb: -60, startupVolumeDb: -70 });
+        writeFile({ volumeFloorDb: -90, hardLimitDb: -60, startupVolumeDb: -70 });
+        const store = started();
         const seen = [];
         store.volumeFloorDbChanged.connect(() => seen.push(store.volumeFloorDb));
         store.write(store.defaults);
@@ -239,10 +200,11 @@ TestCase {
     }
 
     function test_unknown_keys_are_not_stored() {
-        const store = started({});
-        store.write({ transparencyPercent: 30, theme: "glass" });
+        const store = started();
+        store.write({ colour: "red", theme: "glass" });
         compare(store.theme, "glass");
-        compare(readFile("transparencyPercent"), undefined);
+        tryVerify(() => store.saved);
+        compare(readFile("colour"), undefined);
     }
 
     // ---- The hidden accent colours ----
@@ -266,13 +228,13 @@ TestCase {
     }
     function test_accent(data) {
         writeText("[General]\ntheme=glass\naccentGlass=" + data.text + "\n");
-        const store = started({});
+        const store = started();
         compare(store.theme, "glass");
         compare(store.accents, data.expected ? { glass: data.expected } : {});
     }
 
     function test_no_accent() {
-        const store = started({});
+        const store = started();
         compare(store.accents, {});
         store.write({ theme: "light" });
         tryVerify(() => readFile("theme") === "light");
@@ -281,9 +243,9 @@ TestCase {
 
     function test_an_accent_for_each_theme() {
         writeText("[General]\naccentLight=#111111\naccentDark=#222222\naccentGlass=#333333\naccentFrosted=#444444\n");
-        // None of our settings yet: they are still copied from Plasma's storage.
-        const store = started(tc.changed);
-        checkValues(store, tc.changed);
+        // None of the other settings yet.
+        const store = started();
+        checkValues(store, store.defaults);
         compare(store.accents, { light: "#111111", dark: "#222222", glass: "#333333", frosted: "#444444" });
     }
 
@@ -291,13 +253,13 @@ TestCase {
     function test_accents_survive_saving_and_restoring_defaults() {
         writeText("[General]\naccentDark=periwinkle\naccentGlass=#C9708C\naccentLight=stel-blue\n");
         const store = storeComponent.createObject(tc);
-        store.start(tc.oldDefaults);
+        store.start();
         store.write({ theme: "glass", hardLimitDb: -20 });
         store.write(store.defaults);
         tryVerify(() => store.saved);
         store.destroy();
         wait(0);
-        const next = started({});
+        const next = started();
         compare(next.accents, { dark: "#7688c8", glass: "#c9708c" });
         compare(readFile("accentLight"), "stel-blue");
     }
@@ -305,7 +267,7 @@ TestCase {
     // Plasma is running while the file is edited, and the widget saves
     // something before the next start.
     function test_an_accent_added_by_hand_survives_the_next_save() {
-        const store = started({});
+        const store = started();
         // Saved with a delay.
         tryVerify(() => readText().includes("theme=system"));
         writeText(readText() + "accentDark=dusty-rose\n");
@@ -329,13 +291,13 @@ TestCase {
     }
     function test_osd_theme(data) {
         writeText("[General]\ntheme=light\nosdTheme=" + data.text + "\n");
-        const store = started({});
+        const store = started();
         compare(store.theme, "light");
         compare(store.osdTheme, data.expected);
     }
 
     function test_no_osd_theme() {
-        const store = started({});
+        const store = started();
         compare(store.osdTheme, "");
         store.write({ theme: "light" });
         tryVerify(() => readFile("theme") === "light");
@@ -349,14 +311,14 @@ TestCase {
     function test_osd_theme_survives_saving_and_restoring_defaults(data) {
         writeText("[General]\nosdTheme=" + data.tag + "\n");
         const store = storeComponent.createObject(tc);
-        store.start(tc.oldDefaults);
+        store.start();
         store.write({ theme: "dark", hardLimitDb: -20 });
         store.write(store.defaults);
         compare(store.osdTheme, data.expected);
         tryVerify(() => store.saved);
         store.destroy();
         wait(0);
-        compare(started({}).osdTheme, data.expected);
+        compare(started().osdTheme, data.expected);
         compare(readFile("osdTheme"), data.tag);
     }
 
@@ -376,7 +338,7 @@ TestCase {
     function test_request_blur(data) {
         writeText("[General]\nrequestBlur=" + data.tag + "\n");
         const store = storeComponent.createObject(tc);
-        store.start(tc.oldDefaults);
+        store.start();
         compare(store.requestBlur, data.expected);
         store.write({ theme: "dark", hardLimitDb: -20 });
         store.write(store.defaults);
@@ -384,12 +346,12 @@ TestCase {
         tryVerify(() => store.saved);
         store.destroy();
         wait(0);
-        compare(started({}).requestBlur, data.expected);
+        compare(started().requestBlur, data.expected);
         verify(readText().includes("\nrequestBlur=" + data.tag + "\n"), readText());
     }
 
     function test_no_request_blur() {
-        const store = started({});
+        const store = started();
         compare(store.requestBlur, true);
         store.write({ theme: "light" });
         tryVerify(() => readFile("theme") === "light");
@@ -400,7 +362,7 @@ TestCase {
     function test_comments_survive_saving() {
         const mine = "; my notes\n[General]\n# the look\ntheme = dark ; for now\n\n; quiet at night\nhardLimitDb=-20\n";
         writeText(mine);
-        const store = started({});
+        const store = started();
         compare(store.hardLimitDb, -20);
         store.write({ theme: "glass" });
         tryVerify(() => store.saved);
@@ -420,18 +382,18 @@ TestCase {
     }
     function test_a_lone_quote_in_a_comment_loses_nothing(data) {
         writeText("[General]\n" + data.before + "# my 5\" speaker\n" + data.hidden);
-        const store = started({ theme: "light", hardLimitDb: -5 });
+        const store = started();
         tryVerify(() => store.saved);
         compare([store.theme, store.hardLimitDb, store.osdTheme], ["glass", -20, "dark"]);
         verify(readText().includes("# my 5\" speaker\"\n" + data.hidden), readText());
-        const next = started({});
+        const next = started();
         compare([next.theme, next.hardLimitDb, next.osdTheme], ["glass", -20, "dark"]);
     }
 
     // Also with nothing to save.
     function test_the_file_explains_the_hidden_settings() {
         writeFile(tc.changed);
-        const store = started({});
+        const store = started();
         tryVerify(() => store.saved);
         const text = readText();
         for (const line of ["#osdTheme=glass", "#accentLight=#688AA8", "#accentDark=#F1CD9E", "#requestBlur=false"])
@@ -443,7 +405,7 @@ TestCase {
 
         // Used by removing the # as the text says.
         writeText(text.replace("#osdTheme=", "osdTheme=").replace("#accentDark=", "accentDark=").replace("#requestBlur=", "requestBlur="));
-        const next = started({});
+        const next = started();
         compare(next.osdTheme, "glass");
         compare(next.accents, { dark: "#f1cd9e" });
         compare(next.requestBlur, false);
@@ -451,12 +413,12 @@ TestCase {
     }
 
     function test_quick_changes_all_arrive() {
-        const store = started({});
+        const store = started();
         for (let db = -11; db >= -40; --db) store.write({ hardLimitDb: db });
         store.write({ theme: "light" });
         store.write({ chimeEnabled: false });
         tryVerify(() => store.saved);
-        const next = started({});
+        const next = started();
         checkValues(next, { hardLimitDb: -40, theme: "light", chimeEnabled: false, volumeFloorDb: -50 });
     }
 
@@ -465,10 +427,10 @@ TestCase {
             .map(path => ({ tag: path }));
     }
     function test_any_file_name_survives(data) {
-        const store = started({});
+        const store = started();
         store.write({ chimeSoundFile: data.tag });
         tryVerify(() => store.saved);
-        compare(started({}).chimeSoundFile, data.tag);
+        compare(started().chimeSoundFile, data.tag);
     }
 
     // The setting counts anyway, and is saved with the next one.
@@ -480,7 +442,7 @@ TestCase {
         ];
     }
     function test_a_failed_save_is_repeated_with_the_next_change(data) {
-        const store = started({});
+        const store = started();
         tryVerify(() => store.saved);
         const command = store.settingsCommand;
         store.settingsCommand = data.command;
