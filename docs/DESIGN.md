@@ -20,6 +20,8 @@ The settled decisions, each with its reason. How a part works, its values and it
 
 **The AUR package is a separate install path** that never calls `install.sh`. It builds from the git tag, so anything `package()` uses must be committed before tagging. Pushing a `v*` tag makes CI update the PKGBUILD, which fails unless `plasmoid/metadata.json` has the same version.
 
+**The same package is attached to each GitHub release,** built from the PKGBUILD in the tag and independent of the PKGBUILD update. The reasons are in `release-package.yml`.
+
 **KDE Store distribution is not possible:** a `.plasmoid` cannot carry the daemon, the CLI or the unit.
 
 ## 2. D-Bus surface

@@ -1,0 +1,54 @@
+name: Attach Arch package
+
+# Not on the tag push: the release is made by hand some minutes after the tag,
+# and there is nothing to attach to before that.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name }}
+
+jobs:
+  package:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm git pacman-contrib github-cli
+
+      # The tag, not main: main may be ahead of the release.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      # The PKGBUILD in the tag still names the release before it, because
+      # bump-pkgbuild.yml updates it on main, after the tag. So set the version
+      # here as well, and wait for nothing from that workflow.
+      - name: Build the package
+        run: |
+          ver="${TAG#v}"
+          pkg="devialet-expert-remote-kde-$ver-1-x86_64.pkg.tar.zst"
+          grep -q "\"Version\": \"$ver\"" plasmoid/metadata.json || { echo "metadata.json version != $ver"; exit 1; }
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chown -R builder packaging/aur
+          cd packaging/aur
+          sed -i "s/^pkgver=.*/pkgver=$ver/; s/^pkgrel=.*/pkgrel=1/" PKGBUILD
+          sudo -u builder updpkgsums
+          sudo -u builder makepkg --syncdeps --noconfirm
+          # By its full name: makepkg also leaves a -debug package here.
+          sha256sum "$pkg" > "$pkg.sha256"
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd packaging/aur
+          pkg="devialet-expert-remote-kde-${TAG#v}-1-x86_64.pkg.tar.zst"
+          gh release upload "$TAG" "$pkg" "$pkg.sha256" --clobber --repo "$GITHUB_REPOSITORY"
