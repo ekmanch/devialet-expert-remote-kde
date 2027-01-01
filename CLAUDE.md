@@ -25,8 +25,10 @@ across all three:
     in the same change.
   - If it contradicts the code, don't silently follow either one: check the
     git history, and ask me if it's still unclear.
-  - It is for decisions, reasons and pitfalls, not descriptions of what the
-    code already shows.
+  - It is for decisions, reasons and pitfalls that span files or that the
+    code cannot show. Don't repeat what the code or a comment next to it
+    already says, values and timings included: two copies drift apart. The
+    same goes for this file and `TODO.md`.
 - `docs/protocol.md` — the spec for the networking layer. Follow it exactly;
   don't reconstruct packets from guesswork. Anything marked "inferred, not
   confirmed" has to be verified against the real amp before being relied on.
@@ -68,8 +70,7 @@ across all three:
 
 ## Where things are
 
-- `crates/` holds the logic (protocol, daemon, CLI, chime), `plasmoid/` the
-  UI. `docs/DESIGN.md` §1 says what each crate is for.
+- Logic is in `crates/` (protocol, daemon, CLI, chime), UI in `plasmoid/`.
 - `plasmoid/` and `systemd/` are shaped by their tools (`kpackagetool6`,
   `systemctl --user`), not by project convention: don't nest or "clean up".
 - `assets/` holds source files outside the package; the plasmoid bundles its
@@ -90,9 +91,6 @@ across all three:
   - Geometry and state only, no pixels (`docs/DESIGN.md` §6, capture rule).
   - Drive daemon pushes by emitting `ampProps.propertiesChanged()` one
     property per call, in `emit_all()` order: that is the real message shape.
-  - Keep the `org.kde.desktop` controls style (the default one hid a real
-    layout bug) and the bus without service activation (an auto-started
-    portal outlives the run and hangs the script).
 - A flyout change should also pass the harness, which captures it in every
   state and all four themes, in the desktop or in a hidden Plasma session.
 - **`spectacle` from a non-interactive shell needs
@@ -131,7 +129,7 @@ a hand edit until plasmashell restarts.
 ## When something looks broken
 
 - **Every control jumps back to the old value in under a second:** no command
-  was sent, and the daemon's 400 ms mask falls back as designed. Suspect the
+  was sent, and the daemon's pending mask falls back as designed. Suspect the
   shared dependency, not one control's logic: `devialet-ctl` missing or
   unreadable, or shadowed by a leftover in `~/.local/bin`, which comes before
   `/usr/local/bin` on plasmashell's PATH. QML only logs the failure:
@@ -165,10 +163,6 @@ a hand edit until plasmashell restarts.
 - Qt 6's QML tools (`qml`, `qmllint`, `qmltestrunner`) are in
   `/usr/lib/qt6/bin/`, not on `PATH`.
 - Dependencies: re-check changelogs before bumping, don't blindly
-  `cargo update`. No serde or JSON.
-  - `zbus` 5: its default features already include `blocking-api` and
-    `async-io`; no extra flags.
-  - `async-io`: a direct dependency because zbus's `<property>_changed()`
-    emitters are `async fn` even under the blocking API. The daemon drives
-    each with `async_io::block_on(...)`; its loop stays synchronous.
-  - `socket2`: only for `SO_REUSEADDR` before bind.
+  `cargo update`. No serde or JSON. The daemon needs `async-io` directly
+  because zbus's `<property>_changed()` emitters are `async fn` even under
+  the blocking API.
