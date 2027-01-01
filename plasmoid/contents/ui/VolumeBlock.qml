@@ -67,6 +67,8 @@ Item {
         available: volumeBlock.interactive
         opacity: volumeBlock.interactive ? 1.0 : 0.55
         autoRepeat: true
+        // The slider's arrow keys take the same steps.
+        tabStop: false
         fill: stepButton.down ? volumeBlock.colors.stepPress
             : stepButton.hovered ? volumeBlock.colors.controlHover : "transparent"
         onClicked: volumeBlock.stepRequested(stepButton.direction)

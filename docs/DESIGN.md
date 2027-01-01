@@ -97,6 +97,8 @@ Bus name `com.ekmanch.DevialetRemote`, object `/com/ekmanch/DevialetRemote/Amp`,
 
 **One highlighted row per list, moved by pointer and keyboard alike** (`ListCursor.qml`): filled under the pointer, a 2 px ring under the keyboard. With the pointer off the rows, and right after opening by mouse, no row is highlighted; the check alone marks the chosen one (the owner's call on 2026-12-29, where the design's frames also fill the chosen row). The first pointer position seen after opening is ignored, or a list opened by keyboard under a resting pointer loses its ring. Closing a list hands the focus back to its button.
 
+**Tab skips the volume row's `−` and `+`** (`tabStop` in `FlyoutButton.qml`): it goes Mute, slider, Source, because the slider's arrow keys already take the same steps. The buttons keep everything else, with the mouse and for screen readers (the owner's call on 2027-01-01). The settings steppers have no slider beside them, so their buttons stay in the Tab order.
+
 **The lists have their own scroll bar** (`ThinScrollBar.qml`): an attached Controls `ScrollBar` sets its own position and size and cannot be placed as the design has it.
 
 **Flyout text is placed by its line box, on half pixels** (`FlyoutLabel.qml`), as the design tool does. Centring by the font's own height put 12 px text one device pixel too high.

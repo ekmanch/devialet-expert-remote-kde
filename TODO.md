@@ -274,6 +274,7 @@ Known limits, settled before the phase: the widget cannot ask for the blur behin
 - [x] `osd-themes.png` retaken with the owner's Better Blur DX fork, which rounds the OSD's blur smoothly (rule: radius 20); the README names the fork as optional
 - [x] The flyout asks for its own blur in Glass and Frosted, so KWin's own blur effect is enough for it too (`docs/DESIGN.md` §6)
 - [x] Hidden setting: `requestBlur=false`, only in the conf file, for people who use another blur effect
+- [x] Tab skips the `−` and `+` volume buttons: Mute, slider, Source
 
 ## Later
 

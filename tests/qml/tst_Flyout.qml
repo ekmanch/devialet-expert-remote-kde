@@ -497,7 +497,7 @@ TestCase {
 
     function test_tab_reaches_every_control() {
         flyout.forceActiveFocus();
-        const order = ["deviceButton", "settingsButton", "powerButton", "muteButton", "volumeDownButton", "volumeSlider", "volumeUpButton", "sourceRow"];
+        const order = ["deviceButton", "settingsButton", "powerButton", "muteButton", "volumeSlider", "sourceRow"];
         for (const name of order) {
             keyClick(Qt.Key_Tab);
             const item = part(name);
@@ -505,6 +505,28 @@ TestCase {
             const ring = findChild(item, "focusRing");
             verify(ring.visible && ring.border.width === 2, name + " shows it");
         }
+        for (const name of order.slice(0, -1).reverse()) {
+            keyClick(Qt.Key_Tab, Qt.ShiftModifier);
+            verify(part(name).visualFocus, name + " has the keyboard focus going back");
+        }
+    }
+
+    // Tab passes them by; the mouse and screen readers do not.
+    function test_volume_buttons_without_a_tab_stop_data() {
+        return [{ tag: "volumeDownButton", name: "Volume down", step: -1 }, { tag: "volumeUpButton", name: "Volume up", step: 1 }];
+    }
+    function test_volume_buttons_without_a_tab_stop(data) {
+        const b = button(data.tag);
+        compare(b.activeFocusOnTab, false);
+        compare(b.Accessible.name, data.name);
+        verify(!b.Accessible.ignored);
+        mouseClick(b);
+        compare(flyout.sent, ["volume " + (-40 + data.step) + " --hard-limit-db -20"]);
+        // Held: the first repeat comes after 300 ms, the next ones every 100.
+        flyout.sent = [];
+        mousePress(b);
+        tryVerify(() => flyout.sent.length >= 3);
+        mouseRelease(b);
     }
 
     function test_no_focus_ring_after_a_click() {

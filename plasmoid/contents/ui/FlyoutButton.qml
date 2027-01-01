@@ -32,6 +32,8 @@ Item {
     // Focus outline along the inside edge instead of outside.
     property bool focusInside: false
     property bool autoRepeat: false
+    // False: Tab passes it by. Mouse and screen readers still reach it.
+    property bool tabStop: true
     // A toggle, for screen readers. "checked" is the owner's state: a click
     // only asks for a change, through clicked().
     property bool checkable: false
@@ -65,6 +67,7 @@ Item {
         z: 1
         anchors.fill: parent
         enabled: root.available
+        activeFocusOnTab: root.tabStop
         // By default a platform setting decides this.
         hoverEnabled: true
         text: root.text
