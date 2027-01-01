@@ -92,16 +92,64 @@ The pictures here were taken with Better Blur DX, the close-up of the [volume OS
 
 ## Requirements
 
+The [Arch package](#install) brings what it needs. The rows marked *`install.sh`* are only for that way of installing.
+
 | Component | Version / notes |
 |---|---|
 | KDE Plasma | 6.0 or later |
 | systemd | user session (`systemctl --user`), for the background daemon |
-| Rust toolchain | `cargo` — the installer builds the three binaries from source |
-| CMake and a C++ compiler | for the shadow of the flyout and the OSD and the blur behind them, a small plugin the installer builds; also needs the development files of Qt 6 Declarative and KWindowSystem, which on Arch come with Plasma (elsewhere `-dev` / `-devel` packages) |
-| `kpackagetool6`, `jq`, `sudo` | used by the installer; `kpackagetool6` ships with Plasma (package `kpackage` on Arch) |
+| Rust toolchain | *`install.sh`*: `cargo` — the installer builds the three binaries from source |
+| CMake and a C++ compiler | *`install.sh`*: for the shadow of the flyout and the OSD and the blur behind them, a small plugin the installer builds; also needs the development files of Qt 6 Declarative and KWindowSystem, which on Arch come with Plasma (elsewhere `-dev` / `-devel` packages) |
+| `kpackagetool6`, `jq`, `sudo` | *`install.sh`*: used by the installer; `kpackagetool6` ships with Plasma (package `kpackage` on Arch) |
 | Devialet Expert Pro | on the same LAN as this machine; developed and tested on an Expert 140 Pro, protocol shared across the Expert / Expert Pro line |
 
 ## Install
+
+There are three ways, the easiest first. The first two are for Arch Linux and distributions based on it, and install the same package. If you used `install.sh` before, [run `uninstall.sh` first](#from-installsh-to-the-package).
+
+### Arch: the ready-built package
+
+Download `devialet-expert-remote-kde-<version>-1-x86_64.pkg.tar.zst` from the [latest release](https://github.com/ekmanch/devialet-expert-remote-kde/releases/latest) and install it from the folder you saved it in:
+
+```
+sudo pacman -U ./devialet-expert-remote-kde-<version>-1-x86_64.pkg.tar.zst
+```
+
+It is built for an up-to-date system, so update yours first. To check the download, save the `.sha256` file next to it and run `sha256sum -c` on that file.
+
+Then [start the daemon and add the widget](#after-installing-the-package).
+
+### Arch: build the package yourself
+
+This builds the latest release from source and installs it. It needs `git` and the `base-devel` package; `makepkg` installs the rest.
+
+```
+git clone https://github.com/ekmanch/devialet-expert-remote-kde.git
+cd devialet-expert-remote-kde/packaging/aur
+makepkg -si
+```
+
+### After installing the package
+
+The package does not start the background daemon, so do that once:
+
+```
+systemctl --user enable --now devialet-remote-daemon.service
+```
+
+Then add **Devialet Expert Pro Remote** to a panel via **Add Widgets**.
+
+**The package has no automatic updates.** It is not in the AUR or any other repository, so `pacman -Syu` and AUR helpers do not update it. For a new version, download and install the new package, or run `git pull` and `makepkg -si` again. Then restart the daemon and Plasma:
+
+```
+systemctl --user restart devialet-remote-daemon.service plasma-plasmashell.service
+```
+
+### From `install.sh` to the package
+
+Run `./uninstall.sh` in your clone **before** you install the package. Otherwise pacman stops at a file that `install.sh` put in Qt's folder, and the other old copies would be used instead of the package's. Your settings are kept.
+
+### Other distributions: `install.sh`
 
 Clone the repository and run the installer. It builds the binaries, installs them to `/usr/local/bin`, installs and starts the daemon's `systemd --user` unit, installs the plasmoid, and builds the flyout's shadow plugin and installs it into Qt's QML folder. The first and the last step ask for `sudo`. It is safe to re-run after pulling changes — every step is idempotent, and it only restarts the daemon when the binary actually changed.
 
@@ -150,13 +198,20 @@ In Light the accent colors the volume slider and the OSD's bar. In the other the
 
 ## Uninstall
 
-`uninstall.sh` stops **and** disables the background daemon (`systemctl --user disable --now`) and deletes its unit file, removes the plasmoid and its picker icon, and deletes the shadow plugin and the three binaries — so nothing keeps running after it's gone. It is safe to re-run; anything already removed is skipped.
+If you installed the Arch package, stop the daemon and remove the package:
+
+```
+systemctl --user disable --now devialet-remote-daemon.service
+sudo pacman -R devialet-expert-remote-kde
+```
+
+If you used `install.sh`, run `uninstall.sh`. It stops **and** disables the background daemon (`systemctl --user disable --now`) and deletes its unit file, removes the plasmoid and its picker icon, and deletes the shadow plugin and the three binaries — so nothing keeps running after it's gone. It is safe to re-run; anything already removed is skipped.
 
 ```
 ./uninstall.sh
 ```
 
-Two things are deliberately left in place, and named when the script finishes: the daemon's remembered amplifier selection in `~/.config/devialet-remote-daemon/`, and the widget's settings in `~/.config/devialet-expert-remote.conf` (settings from versions before that file are still inside Plasma's own `appletsrc`). If the widget is still on a panel, remove it there (right-click → Remove).
+Either way, two things are left in place (`uninstall.sh` names them when it finishes): the daemon's remembered amplifier selection in `~/.config/devialet-remote-daemon/`, and the widget's settings in `~/.config/devialet-expert-remote.conf` (settings from versions before that file are still inside Plasma's own `appletsrc`). If the widget is still on a panel, remove it there (right-click → Remove).
 
 ## Architecture
 
