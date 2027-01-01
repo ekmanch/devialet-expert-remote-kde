@@ -1,8 +1,8 @@
 # systemd --user unit for devialet-remote-daemon - the standalone UDP
 # 45454 status-listener that pushes amp state to QML over D-Bus. See
-# CLAUDE.md's "Daemon lifecycle" for why this is a systemd-managed
-# process (crash recovery, query-ability via `systemctl --user
-# is-active`) rather than in-process or XDG autostart.
+# docs/DESIGN.md §1 for why this is a systemd-managed process (crash
+# recovery, query-ability via `systemctl --user is-active`) rather than
+# in-process or XDG autostart.
 #
 # ExecStart is a bare command name, not an absolute path (Phase 13.0.2,
 # settled - matches the devialet-ctl/devialet-chime placement decided in
@@ -36,6 +36,5 @@ Restart=on-failure
 # plasma-workspace.target Requires=graphical-session.target (confirmed on
 # the dev machine via `systemctl --user show plasma-workspace.target`),
 # so activating it guarantees the full graphical session - including the
-# D-Bus session bus this daemon registers on - is already up. Matches
-# CLAUDE.md's "Daemon lifecycle" decision.
+# D-Bus session bus this daemon registers on - is already up.
 WantedBy=plasma-workspace.target

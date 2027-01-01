@@ -3,12 +3,11 @@
 # binaries: devialet-ctl, devialet-chime (both invoked by the plasmoid by
 # bare name through plasmashell's executable engine) and
 # devialet-remote-daemon (run by the systemd --user unit via a bare
-# ExecStart). All three go to /usr/local/bin as copies, release profile -
-# the Phase 13.0.0 decision, see CLAUDE.md's "Install location" bullet for
-# why that path and not ~/.local/bin or ~/.cargo/bin.
+# ExecStart). All three go to /usr/local/bin as copies, release profile;
+# docs/DESIGN.md §1 says why that path and not ~/.local/bin.
 #
 # Standalone and idempotent like install-plasmoid.sh / install-daemon-
-# unit.sh; install.sh sequences it as step 1 of 3. Safe to run alone after
+# unit.sh; install.sh sequences it as step 1 of 4. Safe to run alone after
 # a rebuild.
 #
 # Idempotency: after `cargo build --release --locked`, each built binary is
@@ -19,8 +18,8 @@
 #
 # Root: /usr/local/bin is root-owned, so `install` runs under sudo unless
 # the destination directory is already writable by the current user (a
-# root shell, or a writable prefix). This is the only step in this
-# project's setup that needs root.
+# root shell, or a writable prefix). The only other step that needs root
+# is install-shadow-plugin.sh.
 #
 # Interaction with the running daemon (measured in Phase 13.0.3): GNU
 # `install` unlinks the destination before writing, so a running
