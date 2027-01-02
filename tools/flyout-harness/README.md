@@ -66,7 +66,7 @@ switch it stops the real daemon, because the systemd user instance is shared.
   --scale 2`. It may still come up at 100 %: check with `kscreen-doctor -o`
   and set it with `kscreen-doctor output.1.scale.2`.
 - Set `hardLimitDb=0` in the session's `devialet-expert-remote.conf`. The
-  flyout never shows more than the ceiling, so with the default of −10 the
+  flyout never shows more than the ceiling, so with the default of −20 the
   one-digit volume of `vol=0.0` is never on screen.
 - Allow `spectacle` with `KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1`.
 

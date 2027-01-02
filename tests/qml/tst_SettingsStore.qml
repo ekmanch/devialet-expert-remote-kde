@@ -18,7 +18,7 @@ TestCase {
     // Different from the default in every key.
     readonly property var changed: ({
         theme: "light", panelIconStyle: "level", panelIconShowVolume: false,
-        volumeStepDb: 0.5, volumeFloorDb: -60, hardLimitDb: -20, startupVolumeDb: -35,
+        volumeStepDb: 0.5, volumeFloorDb: -60, hardLimitDb: -25, startupVolumeDb: -35,
         chimeEnabled: false, chimeSourceMode: "file", chimePinnedTheme: "freedesktop", chimeSoundFile: "/tmp/a b.oga"
     })
 
@@ -89,9 +89,9 @@ TestCase {
     }
 
     function test_missing_key_reads_as_default() {
-        writeFile({ hardLimitDb: "-20" });
+        writeFile({ hardLimitDb: "-25" });
         const store = started();
-        checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -20 }));
+        checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -25 }));
     }
 
     // Starts with the defaults, and the file is a proper one afterwards.
@@ -118,9 +118,9 @@ TestCase {
 
     // The settings that can still be read are kept.
     function test_broken_line_keeps_the_other_settings() {
-        writeText("[General]\nhardLimitDb=-20\n}{ hello\ntheme=glass\n");
+        writeText("[General]\nhardLimitDb=-25\n}{ hello\ntheme=glass\n");
         const store = started();
-        checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -20, theme: "glass" }));
+        checkValues(store, Object.assign({}, store.defaults, { hardLimitDb: -25, theme: "glass" }));
     }
 
     function test_bad_value_data() {
@@ -254,7 +254,7 @@ TestCase {
         writeText("[General]\naccentDark=periwinkle\naccentGlass=#C9708C\naccentLight=stel-blue\n");
         const store = storeComponent.createObject(tc);
         store.start();
-        store.write({ theme: "glass", hardLimitDb: -20 });
+        store.write({ theme: "glass", hardLimitDb: -25 });
         store.write(store.defaults);
         tryVerify(() => store.saved);
         store.destroy();
@@ -312,7 +312,7 @@ TestCase {
         writeText("[General]\nosdTheme=" + data.tag + "\n");
         const store = storeComponent.createObject(tc);
         store.start();
-        store.write({ theme: "dark", hardLimitDb: -20 });
+        store.write({ theme: "dark", hardLimitDb: -25 });
         store.write(store.defaults);
         compare(store.osdTheme, data.expected);
         tryVerify(() => store.saved);
@@ -340,7 +340,7 @@ TestCase {
         const store = storeComponent.createObject(tc);
         store.start();
         compare(store.requestBlur, data.expected);
-        store.write({ theme: "dark", hardLimitDb: -20 });
+        store.write({ theme: "dark", hardLimitDb: -25 });
         store.write(store.defaults);
         compare(store.requestBlur, data.expected);
         tryVerify(() => store.saved);
@@ -360,10 +360,10 @@ TestCase {
 
     // ---- Saving with `devialet-ctl settings` ----
     function test_comments_survive_saving() {
-        const mine = "; my notes\n[General]\n# the look\ntheme = dark ; for now\n\n; quiet at night\nhardLimitDb=-20\n";
+        const mine = "; my notes\n[General]\n# the look\ntheme = dark ; for now\n\n; quiet at night\nhardLimitDb=-25\n";
         writeText(mine);
         const store = started();
-        compare(store.hardLimitDb, -20);
+        compare(store.hardLimitDb, -25);
         store.write({ theme: "glass" });
         tryVerify(() => store.saved);
         verify(readText().startsWith(mine.replace("dark", "glass")), readText());
@@ -376,18 +376,18 @@ TestCase {
     // To Qt the quote goes on to the end of the file.
     function test_a_lone_quote_in_a_comment_loses_nothing_data() {
         return [
-            { tag: "above everything", before: "", hidden: "theme=glass\nhardLimitDb=-20\nosdTheme=dark\n" },
-            { tag: "in the middle", before: "theme=glass\n", hidden: "hardLimitDb=-20\nosdTheme=dark\n" }
+            { tag: "above everything", before: "", hidden: "theme=glass\nhardLimitDb=-25\nosdTheme=dark\n" },
+            { tag: "in the middle", before: "theme=glass\n", hidden: "hardLimitDb=-25\nosdTheme=dark\n" }
         ];
     }
     function test_a_lone_quote_in_a_comment_loses_nothing(data) {
         writeText("[General]\n" + data.before + "# my 5\" speaker\n" + data.hidden);
         const store = started();
         tryVerify(() => store.saved);
-        compare([store.theme, store.hardLimitDb, store.osdTheme], ["glass", -20, "dark"]);
+        compare([store.theme, store.hardLimitDb, store.osdTheme], ["glass", -25, "dark"]);
         verify(readText().includes("# my 5\" speaker\"\n" + data.hidden), readText());
         const next = started();
-        compare([next.theme, next.hardLimitDb, next.osdTheme], ["glass", -20, "dark"]);
+        compare([next.theme, next.hardLimitDb, next.osdTheme], ["glass", -25, "dark"]);
     }
 
     // Also with nothing to save.

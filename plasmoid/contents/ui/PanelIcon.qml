@@ -31,7 +31,7 @@ Item {
     property real fraction: 0
     // The volume range, for the number's reserved width.
     property real floorDb: -50
-    property real ceilingDb: -10
+    property real ceilingDb: -20
 
     property color color: "black"
     property real glyphSize: 20

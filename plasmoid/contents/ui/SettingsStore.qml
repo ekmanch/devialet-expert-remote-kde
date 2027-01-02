@@ -25,7 +25,7 @@ QtObject {
         panelIconShowVolume: true,
         volumeStepDb: 1,
         volumeFloorDb: -50,
-        hardLimitDb: -10,
+        hardLimitDb: -20,
         startupVolumeDb: -40,
         chimeEnabled: true,
         chimeSourceMode: "follow",

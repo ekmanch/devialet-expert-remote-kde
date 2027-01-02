@@ -645,7 +645,7 @@ TestCase {
         mouseClick(button("restoreDefaults"));
         verify(view.confirming && !part("settingsTabs").visible);
         verify(part("restoreCancel").visualFocus, "the focus is on Cancel");
-        compare(part("restoreCeiling").text, "The volume ceiling will be −10 dB.");
+        compare(part("restoreCeiling").text, "The volume ceiling will be −20 dB.");
         keyClick(Qt.Key_Return);
         verify(!view.confirming);
         compare(store.hardLimitDb, -60);
